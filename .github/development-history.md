@@ -4923,3 +4923,42 @@ performed on this shared host.
   `rnsd --service --interactive` loopback run reported ready, accepted `quit`,
   exited 0, and persisted the transport identity. This exercises the foreground
   fallback, not SCM registration or SCM callbacks.
+
+### Isolated SCM candidate verification
+
+The 500-versus-506-byte interface failure was caused by concurrent uncommitted
+`PacketInterfaceManager` ingress-MTU changes, not the SCM commits. Neither the
+manager nor `Parity4BearerTests` differs between baseline `57caaa6` and SCM
+candidate `ee444a83ac64cad38909665a48ea2ea7143e5dd0`. The original
+`UdpRawIfacFrameBoundIncludesFullTagWithoutUpgradingDecodedPacketMtu` passes
+in an isolated worktree at `73c2887`, and the full isolated suite passes at
+`ee444a8`. Concurrent edits were not reverted or incorporated into this candidate.
+
+SCM tests now use independent instance/control ports, avoiding default-endpoint
+collisions with parallel integration tests. SCM failure reporting was corrected
+and regression-tested: stopped status has Win32 exit 1066, service-specific
+exit 1, no accepted controls and checkpoint zero.
+
+From `C:\Git\dennispayne\DotReticulum\.scm`, detached at `ee444a8`:
+
+- `dotnet build DotReticulum.slnx -c Release -v quiet`: passed, 0 warnings/errors.
+- `dotnet test DotReticulum.slnx -c Release --no-build -v quiet`: 1,907 passed,
+  97 skipped, 0 failed, live mode disabled. Project passed counts were Crypto 47,
+  Core 181, Interfaces 329, Transport 564 and Applications 786.
+- `dotnet publish src\DotReticulum.Applications\DotReticulum.Applications.csproj -c Release -r win-x64 -p:ILLinkTreatWarningsAsErrors=true -p:IlcTreatWarningsAsErrors=true -o C:\Git\dennispayne\DotReticulum\.artifacts\scm-ee444a8`:
+  passed under the same-process MSVC `vcvars64.bat` environment.
+- Candidate `DotReticulum.Applications.exe rnsd --help` and piped `quit` to
+  `rnsd --service --interactive --config <owned profile>` passed; the daemon
+  reported ready in its logfile and persisted the identity.
+
+Candidate absolute path:
+`C:\Git\dennispayne\DotReticulum\.artifacts\scm-ee444a8\DotReticulum.Applications.exe`.
+SHA-256: `1c86352cac0443312e8b0d7c73275d7409636189c3e55c6b20f2db574a64c071`.
+This candidate excludes the concurrent ingress work. A first longer isolated
+worktree path caused unrelated Git fixture initialization failures; moving that
+owned worktree to `.scm` resolved them without code/test changes.
+
+Actual isolated Windows SCM registration/start/stop remains **unverified**.
+No service was registered on the shared host. The acceptance todo remains
+blocked pending that evidence; passing simulated SCM and foreground-native
+tests does not establish real SCM or dedicated-account support.
