@@ -2,6 +2,34 @@
 
 Historical reference only: this file records milestone outcomes and verification evidence; active work is tracked in [TODO.md](../TODO.md), the original roadmap snapshot is [docs/archive/plan.md](../docs/archive/plan.md), and current-state documentation lives in `README.md` and `docs/`. Historical completion does not imply full Reticulum parity.
 
+## Path-request ingress accounting
+
+On Windows, the pinned RNS 1.5.7 checkout
+`a29bfb51c468945c96a1ee22cae0114e993e2391` executed `RNS.Packet.pack` and
+`Transport.preprocess_inbound` with actual interface counters and inbound
+queues (`RNS/Transport.py` SHA-256
+`333b34eeab020946eefdd8a7e75d3fa74d2ffc5adfef7c0080752980f455bf2c`).
+`GeneratePathRequestIngressVectors.py` verified the imported source path and
+revision. Its isolated interface has ingress limiting disabled; the queue uses
+an explicit `hw_mark=1` because the upstream default references a missing
+`BackboneInterface.DP_IC_HIGH_WM`. No reference code was modified.
+
+Payload lengths 15/16/17/48/49 produced respectively 0/1/0/0/1 protocol
+violations and no/no/yes/yes/yes queued requests. The 49-byte tag was truncated
+to 16 bytes, and replaying that request produced a second violation but no
+second queued request. DotReticulum now accounts at ingress before duplicate
+suppression and does not double-count during processing. A bounded in-memory
+bearer test exercises the actual manager and router receive loops, observes
+recursive forwarding and its truncated tag, and uses local sentinel responses
+to synchronize negative cases.
+
+`dotnet test tests\DotReticulum.Transport.Tests\DotReticulum.Transport.Tests.csproj
+-c Release --filter "FullyQualifiedName~PathRequestIngressTests|FullyQualifiedName~Parity4RoutingTrafficTests|FullyQualifiedName~Parity4RoutingTests"
+--no-restore`: 158 passed, 0 failed, 0 skipped. The initial attempt failed on
+an ambiguous `Channel` type and was corrected before the successful run. This
+is isolated reference execution and managed in-memory receive-loop evidence,
+not live Python/.NET node, NativeAOT, cross-platform or hardware evidence.
+
 ## NuGet library packages
 
 The five `src` projects (Crypto, Core, Transport, Interfaces and Applications)
@@ -4803,3 +4831,32 @@ gh run watch 45073382317 --repo dennispayne/DotReticulum --compact --interval 20
 gh run watch 45073382348 --repo dennispayne/DotReticulum --compact --interval 20 --exit-status
 gh run watch 45073773478 --repo dennispayne/DotReticulum --compact --interval 20 --exit-status
 ```
+
+## Windows SCM hosting for rnsd
+
+Added a Windows Service Control Manager dispatcher for `rnsd --service`. SCM
+stop/shutdown controls cancel the daemon, which uses its existing bounded
+shutdown persistence path; the service reports `RUNNING` only after host and
+interface startup. Foreground `--service` still falls back to the existing
+file-logging behavior when SCM reports that the process is not a service.
+
+SCM mode now requires atomic ownership of the shared-instance endpoint and
+fails instead of attaching as a client. Shared-instance election is performed
+before transport/network identity loading, so a failed ownership attempt does
+not create those identities. No service registration or live SCM start was
+performed on this shared host.
+
+- `dotnet test tests\DotReticulum.Applications.Tests\DotReticulum.Applications.Tests.csproj -c Release --no-restore --filter 'FullyQualifiedName~WindowsService_|FullyQualifiedName~ServiceFlagOutsideScm|FullyQualifiedName~RequiredOwnerFailsInsteadOfAttachingAsClient'`:
+  4 passed.
+- `dotnet build DotReticulum.slnx -c Release -v quiet`: passed with 0 warnings.
+- `dotnet test DotReticulum.slnx -c Release --no-build -v quiet`: failed in
+  unrelated `Parity4BearerTests.UdpRawIfacFrameBoundIncludesFullTagWithoutUpgradingDecodedPacketMtu`
+  (expected 500 bytes, observed 506) and `RngitReleaseTests.ThanksUsesBoundedLinkDedupAndCorruptionNeverResets`.
+  The latter passed when isolated; the interface test reproduced. Neither test
+  nor its implementation was changed for this work.
+- Windows NativeAOT publish with `-r win-x64
+  -p:ILLinkTreatWarningsAsErrors=true -p:IlcTreatWarningsAsErrors=true`: passed.
+  Published `DotReticulum.Applications.exe rnsd --help` succeeded; a published
+  `rnsd --service --interactive` loopback run reported ready, accepted `quit`,
+  exited 0, and persisted the transport identity. This exercises the foreground
+  fallback, not SCM registration or SCM callbacks.

@@ -74,14 +74,24 @@ public static class RnsdApp
     /// <summary>Runs the daemon. Returns the process exit code; completes after <paramref name="stop"/> is cancelled and everything is disposed.</summary>
     public static async Task<int> RunAsync(string[] args, TextWriter output, TextWriter error, CancellationToken stop, TextReader? input = null)
     {
-        try { return await RunCoreAsync(args, output, error, stop, input).ConfigureAwait(false); }
+        try
+        {
+            if (OperatingSystem.IsWindows() && args.Any(argument => argument is "-s" or "--service")
+                && RnsdWindowsService.TryRun(args, output, error, out var serviceExitCode))
+                return serviceExitCode;
+            return await RunCoreAsync(args, output, error, stop, input).ConfigureAwait(false);
+        }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { return 0; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException
-            or ArgumentException or NotSupportedException or AggregateException)
+            or ArgumentException or NotSupportedException or AggregateException or System.ComponentModel.Win32Exception)
         { return Fail(error, ex.Message); }
     }
 
-    private static async Task<int> RunCoreAsync(string[] args, TextWriter output, TextWriter error, CancellationToken stop, TextReader? input)
+    internal static Task<int> RunForWindowsServiceAsync(string[] args, TextWriter output, TextWriter error,
+        CancellationToken stop, Action ready) => RunCoreAsync(args, output, error, stop, null, ready, requireSharedOwner: true);
+
+    private static async Task<int> RunCoreAsync(string[] args, TextWriter output, TextWriter error, CancellationToken stop,
+        TextReader? input, Action? ready = null, bool requireSharedOwner = false)
     {
         string? configArg = null;
         var verbosity = 0;
@@ -158,7 +168,12 @@ public static class RnsdApp
             configFile = Path.GetFullPath(configFile);
             created = RnsdConfigurationFiles.EnsureCreated(configDir, configFile);
             var text = await File.ReadAllTextAsync(configFile, stop).ConfigureAwait(false);
-            try { config = RnsdConfigParser.Parse(text) with { SourcePath = configFile }; }
+            try
+            {
+                config = RnsdConfigParser.Parse(text) with { SourcePath = configFile };
+                if (requireSharedOwner)
+                    config = config with { SharedInstance = config.SharedInstance with { RequireOwner = true } };
+            }
             catch (FormatException ex) { return Fail(error, $"could not parse the configuration at {configFile}: {ex.Message}"); }
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { return 0; }
@@ -194,6 +209,7 @@ public static class RnsdApp
             Log(4, $"Transport instance {Convert.ToHexStringLower(host.Router.TransportId)} started; transport {(config.EnableTransport ? "enabled" : "disabled")}");
             foreach (var (name, iface) in host.Interfaces) Log(4, $"Interface '{name}' ({iface.GetType().Name}) is up");
             Log(4, "rnsd ready");
+            ready?.Invoke();
 
             try
             {

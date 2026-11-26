@@ -9,6 +9,8 @@ public sealed record SharedInstanceOptions
 {
     public bool Enabled { get; init; } = true;
     public bool Required { get; init; }
+    /// <summary>Require this process to reserve the shared-instance endpoint as its owner; never attach as a client.</summary>
+    public bool RequireOwner { get; init; }
     public int InstancePort { get; init; } = 37428;
     public int ControlPort { get; init; } = 37429;
     /// <summary>Abstract socket name without the upstream "\0rns/" prefix. Linux/Android only; null selects loopback TCP.</summary>
@@ -48,14 +50,33 @@ public sealed class SharedInstanceSession : IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(options);
         token.ThrowIfCancellationRequested();
+        if (options.RequireOwner && options.Required)
+            throw new ArgumentException("A shared instance cannot require both owner and client roles.", nameof(options));
         if (!options.Enabled)
         {
+            if (options.RequireOwner) throw new InvalidOperationException("Shared-instance ownership is required but sharing is disabled.");
             if (options.Required) throw new InvalidOperationException("Shared instance required but sharing is disabled.");
             return new(SharedInstanceRole.Standalone, null);
         }
         if (options.InstancePort is < 1 or > 65535 || options.ControlPort is < 1 or > 65535)
             throw new ArgumentOutOfRangeException(nameof(options));
         var endpoint = options.BearerEndpoint;
+        if (options.RequireOwner)
+        {
+            var owner = new LocalSharedServerInterface(endpoint, options.MaximumClients, diagnostic, options.LocalInterfacePolicy);
+            try
+            {
+                owner.Reserve();
+                return new(SharedInstanceRole.Host, owner);
+            }
+            catch (Exception ex) when (ex is SocketException or IOException)
+            {
+                await owner.DisposeAsync().ConfigureAwait(false);
+                Report(diagnostic, ex);
+                throw new IOException("Could not become the shared-instance owner; another instance may already own the endpoint.", ex);
+            }
+        }
+
         if (!options.Required)
         {
             var server = new LocalSharedServerInterface(endpoint, options.MaximumClients, diagnostic, options.LocalInterfacePolicy);

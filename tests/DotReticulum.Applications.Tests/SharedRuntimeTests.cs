@@ -304,6 +304,26 @@ public sealed class SharedRuntimeTests
     }
 
     [Fact]
+    public async Task RequiredOwnerFailsInsteadOfAttachingAsClient()
+    {
+        using var probe = new TcpListener(Loopback);
+        probe.Start();
+        var port = ((IPEndPoint)probe.LocalEndpoint).Port;
+        probe.Stop();
+        var options = new SharedInstanceOptions { InstancePort = port };
+        await using var owner = await SharedInstanceSession.OpenAsync(options);
+
+        var exception = await Assert.ThrowsAsync<IOException>(async () =>
+            await SharedInstanceSession.OpenAsync(options with { RequireOwner = true }));
+        Assert.Contains("shared-instance owner", exception.Message);
+        Assert.Equal(SharedInstanceRole.Host, owner.Role);
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await SharedInstanceSession.OpenAsync(new SharedInstanceOptions { Enabled = false, RequireOwner = true }));
+        await Assert.ThrowsAsync<ArgumentException>(async () =>
+            await SharedInstanceSession.OpenAsync(options with { Required = true, RequireOwner = true }));
+    }
+
+    [Fact]
     public async Task UnreachableOccupiedEndpointFallsBackWithoutLeakingReservation()
     {
         var unix = LocalSharedPlatformPolicy.SupportsAbstractUnixSockets;

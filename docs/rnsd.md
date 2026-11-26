@@ -19,6 +19,18 @@ rnsd --config <dir>
 
 Stop the daemon with Ctrl+C or SIGTERM. Both shut it down gracefully and persist runtime state.
 
+On Windows, `rnsd --service --config <dir>` also connects to the Service Control Manager when
+started by SCM under the service name `rnsd`. SCM stop and shutdown controls cancel the daemon's
+normal run loop; it then persists runtime state and reports `STOPPED`. The service reports
+`RUNNING` only after configuration has loaded and the interfaces have started. SCM mode requires
+the process to reserve the shared-instance endpoint as its owner; if another instance owns it,
+startup fails rather than reporting a connected client as a daemon. This reservation occurs before
+transport or network identities are loaded or created. Configure the service executable command
+line with `--service` and an explicit configuration path, and grant the service account access to
+that configuration and its storage directory. No service is registered or started automatically.
+If `--service` is run from an ordinary console, SCM's “not started by the service controller”
+response falls back to the existing service-log mode.
+
 ## Command-line options
 
 ```text
@@ -202,6 +214,12 @@ As in the pinned reference, the resolved file is logged at VERBOSE (level 5) as 
 Records use local `[yyyy-MM-dd HH:mm:ss]` timestamps unless `logtimestamps=no`. Labels and padding match the Python logger.
 
 With `-s`/`--service`, verbosity adjustments are ignored and records are appended to `<config>/logfile` instead of stdout. The file rotates **after** an append makes it larger than 5 MiB: `logfile` becomes `logfile.1`, replacing the single prior backup, and the next record creates a new logfile. If writing or rotating fails, `rnsd` prints an explicit diagnostic and permanently falls back to the console rather than silently dropping messages.
+
+On Windows the same option additionally enters SCM dispatcher mode when SCM launches the process;
+the existing file logging and verbosity semantics are unchanged. Service stop is graceful and uses
+the same bounded shutdown persistence path as console cancellation. SCM integration is exercised
+through a simulated control dispatcher in tests; no live service registration or shared-host
+service start has been performed.
 
 ## Interactive management shell
 

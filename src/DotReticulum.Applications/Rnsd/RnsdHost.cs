@@ -108,7 +108,7 @@ public sealed partial class RnsdHost : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(config);
         ArgumentNullException.ThrowIfNull(log);
         var storageDirectory = Path.GetDirectoryName(Path.GetFullPath(transportIdentityPath))!;
-        var internalIdentity = RuntimeStateStore.LoadOrCreateIdentity(transportIdentityPath);
+        Identity? internalIdentity = null;
         Identity? identity = null;
         Identity? networkIdentity = null;
         SharedInstanceSession? session = null;
@@ -116,6 +116,9 @@ public sealed partial class RnsdHost : IAsyncDisposable
         var interfaces = new List<(string Name, IPacketInterface Interface)>();
         try
         {
+            session = await SharedInstanceSession.OpenAsync(config.SharedInstance, cancellationToken,
+                error => log(2, $"Shared-instance election: {error.Message}")).ConfigureAwait(false);
+            internalIdentity = RuntimeStateStore.LoadOrCreateIdentity(transportIdentityPath);
             identity = config.EnableTransport || config.StaticTransportIdentity ? internalIdentity : Identity.Generate();
             if (config.NetworkIdentityPath is { } networkPath)
             {
@@ -123,8 +126,6 @@ public sealed partial class RnsdHost : IAsyncDisposable
                     networkPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), networkPath[2..]);
                 networkIdentity = RuntimeStateStore.LoadOrCreateIdentity(networkPath);
             }
-            session = await SharedInstanceSession.OpenAsync(config.SharedInstance, cancellationToken,
-                error => log(2, $"Shared-instance election: {error.Message}")).ConfigureAwait(false);
             var modes = new Dictionary<IPacketInterface, InterfaceMode>();
             if (session.Bearer is { } sharedBearer) interfaces.Add(("Local shared instance", sharedBearer));
             if (session.Role != SharedInstanceRole.Client)
@@ -185,7 +186,7 @@ public sealed partial class RnsdHost : IAsyncDisposable
                 if (session is not null) await Cleanup(session.DisposeAsync).ConfigureAwait(false);
                 if (!ReferenceEquals(identity, internalIdentity)) identity?.Dispose();
                 networkIdentity?.Dispose();
-                internalIdentity.Dispose();
+                internalIdentity?.Dispose();
             }
             if (cleanupErrors.Count != 0) throw new AggregateException("Runtime construction and cleanup failed.", new[] { original }.Concat(cleanupErrors));
             throw;

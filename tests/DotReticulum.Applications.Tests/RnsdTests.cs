@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 using DotReticulum.Applications.Rnsd;
+using DotReticulum.Applications.Runtime;
 using DotReticulum.Core;
 using DotReticulum.Interfaces;
 using DotReticulum.Transport;
@@ -214,5 +215,123 @@ public class RnsdAppTests : IDisposable
         Assert.Equal(0, await run.WaitAsync(TimeSpan.FromSeconds(15)));
         Assert.Contains("rnsd ready", output.ToString());
         Assert.True(File.Exists(Path.Combine(_dir, "storage", "transport_identity")));
+    }
+
+    [Fact]
+    public async Task WindowsService_StopControlReportsLifecycle_UsesServiceLog_AndPersistsIdentity()
+    {
+        File.WriteAllText(Path.Combine(_dir, "config"), "[logging]\nloglevel = 4\n");
+        var api = new SimulatedWindowsServiceControlApi();
+        var output = new StringWriter();
+        var error = new StringWriter();
+
+        var handled = await Task.Run(() =>
+        {
+            var result = RnsdWindowsService.TryRun(["--service", "--config", _dir], output, error, out var exitCode, api);
+            return (result, exitCode);
+        });
+
+        Assert.True(handled.result);
+        Assert.Equal(0, handled.exitCode);
+        Assert.Equal([RnsdWindowsService.StartPending, RnsdWindowsService.Running, RnsdWindowsService.StopPending, RnsdWindowsService.Stopped], api.States);
+        Assert.Contains("rnsd ready", File.ReadAllText(Path.Combine(_dir, "logfile")));
+        Assert.True(File.Exists(Path.Combine(_dir, "storage", "transport_identity")));
+        Assert.Equal("", output.ToString());
+        Assert.Equal("", error.ToString());
+    }
+
+    [Fact]
+    public async Task WindowsService_FailsStartupWhenAnotherInstanceOwnsSharedEndpoint()
+    {
+        var port = FreePort();
+        File.WriteAllText(Path.Combine(_dir, "config"), $"""
+            [reticulum]
+              share_instance = yes
+              shared_instance_port = {port}
+            """);
+        await using var existingOwner = await SharedInstanceSession.OpenAsync(new SharedInstanceOptions { InstancePort = port });
+        var api = new SimulatedWindowsServiceControlApi();
+        var error = new StringWriter();
+
+        var handled = await Task.Run(() =>
+        {
+            var result = RnsdWindowsService.TryRun(["--service", "--config", _dir], new StringWriter(), error, out var exitCode, api);
+            return (result, exitCode);
+        });
+
+        Assert.True(handled.result);
+        Assert.Equal(1, handled.exitCode);
+        Assert.Equal([RnsdWindowsService.StartPending, RnsdWindowsService.StopPending, RnsdWindowsService.Stopped], api.States);
+        Assert.Contains("Could not become the shared-instance owner", error.ToString());
+        Assert.False(File.Exists(Path.Combine(_dir, "storage", "transport_identity")));
+    }
+
+    [Fact]
+    public async Task ServiceFlagOutsideScmKeepsFileLoggingAndGracefulStop()
+    {
+        File.WriteAllText(Path.Combine(_dir, "config"), "[reticulum]\nshare_instance = no\n[logging]\nloglevel = 4\n");
+        var output = new StringWriter();
+        var error = new StringWriter();
+        using var stop = new CancellationTokenSource();
+        var run = RnsdApp.RunAsync(["--service", "--config", _dir], output, error, stop.Token);
+        var logPath = Path.Combine(_dir, "logfile");
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(15);
+        while ((!File.Exists(logPath) || !File.ReadAllText(logPath).Contains("rnsd ready", StringComparison.Ordinal))
+            && DateTime.UtcNow < deadline && !run.IsCompleted)
+            await Task.Delay(25);
+        await stop.CancelAsync();
+
+        Assert.Equal(0, await run.WaitAsync(TimeSpan.FromSeconds(15)));
+        Assert.True(File.ReadAllText(logPath).Contains("rnsd ready", StringComparison.Ordinal),
+            $"Expected the service log to contain readiness. Output: {output}\nError: {error}\nLog: {File.ReadAllText(logPath)}");
+        Assert.True(File.Exists(Path.Combine(_dir, "storage", "transport_identity")));
+        Assert.Equal("", output.ToString());
+    }
+
+    private sealed class SimulatedWindowsServiceControlApi : IWindowsServiceControlApi
+    {
+        private readonly ManualResetEventSlim _running = new();
+        private readonly ManualResetEventSlim _stopped = new();
+        private readonly List<uint> _states = [];
+        private WindowsServiceControlHandler? _handler;
+
+        public IReadOnlyList<uint> States
+        {
+            get { lock (_states) return _states.ToArray(); }
+        }
+
+        public bool StartDispatcher(string serviceName, WindowsServiceMain serviceMain, out int errorCode)
+        {
+            errorCode = 0;
+            var main = Task.Run(() => serviceMain(0, 0));
+            var transition = WaitHandle.WaitAny([_running.WaitHandle, _stopped.WaitHandle], TimeSpan.FromSeconds(15));
+            if (transition == 0)
+            {
+                Assert.NotNull(_handler);
+                Assert.Equal(0u, _handler(RnsdWindowsService.StopControl, 0, 0, 0));
+            }
+            else if (transition == WaitHandle.WaitTimeout)
+                throw new TimeoutException("The simulated service did not report RUNNING or STOPPED.");
+            if (!_stopped.Wait(TimeSpan.FromSeconds(15)))
+                throw new TimeoutException("The simulated service did not report RUNNING or STOPPED.");
+            main.GetAwaiter().GetResult();
+            return true;
+        }
+
+        public nint RegisterHandler(string serviceName, WindowsServiceControlHandler handler, out int errorCode)
+        {
+            _handler = handler;
+            errorCode = 0;
+            return 1;
+        }
+
+        public bool SetStatus(nint statusHandle, in WindowsServiceStatus status, out int errorCode)
+        {
+            lock (_states) _states.Add(status.CurrentState);
+            if (status.CurrentState == RnsdWindowsService.Running) _running.Set();
+            if (status.CurrentState == RnsdWindowsService.Stopped) _stopped.Set();
+            errorCode = 0;
+            return true;
+        }
     }
 }
