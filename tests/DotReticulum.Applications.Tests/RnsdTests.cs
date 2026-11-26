@@ -220,7 +220,13 @@ public class RnsdAppTests : IDisposable
     [Fact]
     public async Task WindowsService_StopControlReportsLifecycle_UsesServiceLog_AndPersistsIdentity()
     {
-        File.WriteAllText(Path.Combine(_dir, "config"), "[logging]\nloglevel = 4\n");
+        File.WriteAllText(Path.Combine(_dir, "config"), $"""
+            [reticulum]
+              shared_instance_port = {FreePort()}
+              instance_control_port = {FreePort()}
+            [logging]
+              loglevel = 4
+            """);
         var api = new SimulatedWindowsServiceControlApi();
         var output = new StringWriter();
         var error = new StringWriter();
