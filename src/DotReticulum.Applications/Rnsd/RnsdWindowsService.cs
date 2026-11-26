@@ -86,7 +86,7 @@ internal sealed class RnsdWindowsService
             try
             {
                 if (Volatile.Read(ref _stopping) == 0) Report(StopPending, 0, 10_000);
-                Report(Stopped, _exitCode == 0 ? 0u : ErrorServiceSpecific, 0, _exitCode);
+                Report(Stopped, 0, 0, _exitCode);
             }
             catch (Exception ex) { WriteDiagnostic($"rnsd: failed to report Windows service shutdown: {ex.Message}"); }
             _stop.Dispose();
@@ -111,8 +111,9 @@ internal sealed class RnsdWindowsService
     private void Report(uint state, uint acceptedControls, uint waitHint, int serviceSpecificExitCode = 0)
     {
         if (_statusHandle == 0) return;
-        var status = new WindowsServiceStatus(OwnProcess, state, acceptedControls, 0,
-            serviceSpecificExitCode == 0 ? 0u : ErrorServiceSpecific, serviceSpecificExitCode, (int)waitHint);
+        var status = new WindowsServiceStatus(OwnProcess, state, acceptedControls,
+            serviceSpecificExitCode == 0 ? 0u : ErrorServiceSpecific, (uint)serviceSpecificExitCode,
+            state is StartPending or StopPending ? 1 : 0, (int)waitHint);
         if (!_api.SetStatus(_statusHandle, in status, out var errorCode))
             WriteDiagnostic($"rnsd: could not update Windows service status: {new Win32Exception(errorCode).Message}");
     }

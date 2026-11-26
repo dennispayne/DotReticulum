@@ -270,6 +270,10 @@ public class RnsdAppTests : IDisposable
         Assert.Equal([RnsdWindowsService.StartPending, RnsdWindowsService.StopPending, RnsdWindowsService.Stopped], api.States);
         Assert.Contains("Could not become the shared-instance owner", error.ToString());
         Assert.False(File.Exists(Path.Combine(_dir, "storage", "transport_identity")));
+        Assert.Equal(1066u, api.FinalStatus.Win32ExitCode);
+        Assert.Equal(1u, api.FinalStatus.ServiceSpecificExitCode);
+        Assert.Equal(0u, api.FinalStatus.ControlsAccepted);
+        Assert.Equal(0, api.FinalStatus.Checkpoint);
     }
 
     [Fact]
@@ -300,6 +304,7 @@ public class RnsdAppTests : IDisposable
         private readonly ManualResetEventSlim _stopped = new();
         private readonly List<uint> _states = [];
         private WindowsServiceControlHandler? _handler;
+        public WindowsServiceStatus FinalStatus { get; private set; }
 
         public IReadOnlyList<uint> States
         {
@@ -335,7 +340,11 @@ public class RnsdAppTests : IDisposable
         {
             lock (_states) _states.Add(status.CurrentState);
             if (status.CurrentState == RnsdWindowsService.Running) _running.Set();
-            if (status.CurrentState == RnsdWindowsService.Stopped) _stopped.Set();
+            if (status.CurrentState == RnsdWindowsService.Stopped)
+            {
+                FinalStatus = status;
+                _stopped.Set();
+            }
             errorCode = 0;
             return true;
         }
