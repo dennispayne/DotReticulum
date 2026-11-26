@@ -40,7 +40,7 @@ internal sealed class RnsdWindowsService
         IWindowsServiceControlApi? api = null)
     {
         exitCode = 0;
-        if (!OperatingSystem.IsWindows()) return false;
+        if (!OperatingSystem.IsWindows() && api is null) return false;
 
         var service = new RnsdWindowsService(args, output, error, api ?? WindowsServiceControlApi.Instance);
         if (service._api.StartDispatcher("rnsd", service.ServiceMain, out var errorCode))
