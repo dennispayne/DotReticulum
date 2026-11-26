@@ -939,11 +939,7 @@ public sealed partial class TransportRouter : IAsyncDisposable
         bool registeredPathRequest = false, bool? ingressLimited = null)
     {
         var data = received.Packet.Payload.ToArray();
-        if (data.Length < Destination.HashLength)
-        {
-            _manager.RecordProtocolViolation(received.Source);
-            return;
-        }
+        if (data.Length < Destination.HashLength) return;
         var destination = data[..Destination.HashLength].ToArray();
         byte[]? requestor = null;
         byte[] tag = [];
@@ -964,7 +960,7 @@ public sealed partial class TransportRouter : IAsyncDisposable
         }
         if (tag.Length > Destination.HashLength)
         {
-            _manager.RecordProtocolViolation(received.Source);
+            if (!registeredPathRequest) _manager.RecordProtocolViolation(received.Source);
             tag = tag[..Destination.HashLength];
         }
         if (!registeredPathRequest && !RememberTag(Convert.ToHexStringLower(destination) + Convert.ToHexStringLower(tag))) return;

@@ -752,7 +752,8 @@ public sealed class PacketInterfaceManager : IAsyncDisposable
                     state.Received(raw.Length, null);
                     continue;
                 }
-                if (!Packet.TryParse(decoded, out var packet, PacketMtu(iface)))
+                if (!Packet.TryParse(decoded, out var packet, iface.HardwareMtu)
+                    || (packet.PacketType == PacketType.Announce && decoded.Length > Packet.Mtu))
                 {
                     state.ProtocolViolation();
                     state.Received(raw.Length, null);

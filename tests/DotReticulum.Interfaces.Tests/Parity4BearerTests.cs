@@ -283,7 +283,7 @@ public sealed class Parity4BearerTests
     }
 
     [Fact]
-    public async Task UdpRawIfacFrameBoundIncludesFullTagWithoutUpgradingDecodedPacketMtu()
+    public async Task UdpRawIfacFrameBoundIncludesFullTagAndIngressAcceptsHardwareMtu()
     {
         var portA = FreeUdpPort();
         var portB = FreeUdpPort();
@@ -302,6 +302,7 @@ public sealed class Parity4BearerTests
         Assert.Equal(frame, (await Next(rawIncoming)).ToArray());
         Assert.True(code.TryUnprotect(frame, out var decoded));
         Assert.False(Packet.TryParse(decoded!, out _));
+        Assert.True(Packet.TryParse(decoded!, out _, sender.HardwareMtu));
 
         var managedBearer = new UdpPacketInterface(new IPEndPoint(IPAddress.Loopback, 0), new IPEndPoint(IPAddress.Loopback, 1));
         await using var manager = new PacketInterfaceManager([managedBearer]);
@@ -309,14 +310,27 @@ public sealed class Parity4BearerTests
         await manager.StartAsync();
         using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
         await socket.SendToAsync(frame, SocketFlags.None, managedBearer.LocalEndpoint!);
+        var overMtu = Packet.Create(PacketType.Data, DestinationType.Plain, new byte[16],
+            new byte[managedBearer.HardwareMtu + 1 - Packet.Header1Size], mtu: managedBearer.HardwareMtu + 1);
+        var oversizedFrame = code.Protect(overMtu.ToArray());
+        Assert.Equal(managedBearer.HardwareMtu + 65, oversizedFrame.Length);
+        await Assert.ThrowsAsync<ArgumentException>(async () => await sender.SendAsync(oversizedFrame, default));
+        await socket.SendToAsync(oversizedFrame, SocketFlags.None, managedBearer.LocalEndpoint!);
         var standard = Packet.Create(PacketType.Data, DestinationType.Plain, new byte[16], new byte[481]);
         var standardFrame = code.Protect(standard.ToArray());
         Assert.Equal(Packet.Mtu + 64, standardFrame.Length);
         await socket.SendToAsync(standardFrame, SocketFlags.None, managedBearer.LocalEndpoint!);
         await using var incoming = manager.ReceiveWithSourceAsync().GetAsyncEnumerator();
         Assert.True(await incoming.MoveNextAsync().AsTask().WaitAsync(Patience));
+        Assert.Same(managedBearer, incoming.Current.Source);
+        Assert.Equal(upgraded.ToArray(), incoming.Current.Raw.ToArray());
+        Assert.True(await incoming.MoveNextAsync().AsTask().WaitAsync(Patience));
         Assert.Equal(standard.ToArray(), incoming.Current.Raw.ToArray());
-        Assert.Equal(1, manager.GetStatistics().Single().MalformedPackets);
+        var statistics = manager.GetStatistics().Single();
+        Assert.Equal(2, statistics.ReceivedPackets);
+        Assert.Equal(0, statistics.MalformedPackets);
+        Assert.Equal(0, statistics.IfacViolations);
+        Assert.Equal(1L, managedBearer.GetDiagnostics()["oversized_datagrams"]);
         await Assert.ThrowsAsync<ArgumentException>(async () => await manager.SendToAsync(upgraded, managedBearer));
     }
 }

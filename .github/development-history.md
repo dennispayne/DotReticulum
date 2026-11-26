@@ -21,7 +21,8 @@ second queued request. DotReticulum now accounts at ingress before duplicate
 suppression and does not double-count during processing. A bounded in-memory
 bearer test exercises the actual manager and router receive loops, observes
 recursive forwarding and its truncated tag, and uses local sentinel responses
-to synchronize negative cases.
+to synchronize negative cases. An oversized tag alone does not cause the
+request to be dropped; both implementations continue with its truncated tag.
 
 `dotnet test tests\DotReticulum.Transport.Tests\DotReticulum.Transport.Tests.csproj
 -c Release --filter "FullyQualifiedName~PathRequestIngressTests|FullyQualifiedName~Parity4RoutingTrafficTests|FullyQualifiedName~Parity4RoutingTests"
@@ -29,6 +30,68 @@ to synchronize negative cases.
 an ambiguous `Channel` type and was corrected before the successful run. This
 is isolated reference execution and managed in-memory receive-loop evidence,
 not live Python/.NET node, NativeAOT, cross-platform or hardware evidence.
+
+## Interface ingress size audit
+
+The pinned upstream `a29bfb51c468945c96a1ee22cae0114e993e2391`
+(`RNS/Transport.py` SHA-256
+`333b34eeab020946eefdd8a7e75d3fa74d2ffc5adfef7c0080752980f455bf2c`;
+`RNS/Interfaces/UDPInterface.py` SHA-256
+`575d1137716139b238649ae5b35a0f66a6a25a8661bc919f5226942df79f4fa5`)
+was exercised using `tests/Interop/ingress_mtu_reference.py`, the verified
+checkout and isolated Python environment. The adapter runs an upstream UDP
+receiver on loopback with isolated transport state; its owner and queueing
+setup are test scaffolding, not an unmodified end-to-end Python node.
+
+The 54 observations were collected on Windows with:
+
+```powershell
+$base = 'C:\Users\dennis\.copilot\session-state\460eab2a-5040-44db-a926-f59d9697cf68\files\rngit-diag-verified-fresh'
+$env:DOTRETICULUM_UPSTREAM = "$base\upstream"
+$env:PYTHONPATH = $env:DOTRETICULUM_UPSTREAM
+& "$base\venv\Scripts\python.exe" tests\Interop\ingress_mtu_reference.py
+```
+
+On the 1064-byte UDP interface without MTU discovery, data packets of 500,
+501 and 1064 decoded bytes were delivered; a signature-valid 500-byte
+announce was accepted and a 501-byte announce rejected. The manager now
+accepts ingress up to the hardware MTU independently of outbound MTU discovery,
+while keeping the 500-byte announce limit and existing outbound restrictions.
+Managed tests cover IFAC and non-IFAC frames, bounds, accounting and local UDP.
+
+Upstream's configured IFAC size also permits data beyond hardware MTU, for
+protected and unprotected ingress. With default size 16, 1065 and 1080 decoded
+bytes were delivered, and 1081 was rejected. DotReticulum still applies its
+stricter hardware bound; matching upstream requires propagating the configured
+allowance and coordinating bearer limits. Debug-level violation descriptions
+are also not yet surfaced. These are outstanding differences, not evidence of
+complete parity. No hardware, public network, live mixed-node or native
+acceptance was exercised by this probe.
+
+On Windows, the isolated verification worktree at base `57caaa6` plus these
+changes ran `dotnet build DotReticulum.slnx -c Release --nologo -v quiet`
+without warnings and `dotnet test DotReticulum.slnx -c Release --no-build
+--nologo -v quiet` with 1,914 passed, 97 skipped and no failures. Live tests
+were not enabled. The first isolated worktree was too deep for Git fixture
+paths; a shorter sibling worktree passed. The separately running service work
+was not part of this verification. A separate combined-source run at base
+`8950d00` built without warnings and had one failure in
+`RnsdAppTests.ServiceFlagOutsideScmKeepsFileLoggingAndGracefulStop`;
+that test passed on an isolated rerun. A repeat of the full combined suite
+passed 1,918 tests, with 97 skipped and no failures.
+
+With MSVC configured in the same process, `dotnet publish
+src\DotReticulum.Applications\DotReticulum.Applications.csproj -c Release -r
+win-x64 -o .artifacts\native-audit -p:ILLinkTreatWarningsAsErrors=true
+-p:IlcTreatWarningsAsErrors=true --nologo -v quiet` succeeded. The resulting
+native binary ran `rnsd --help`, and
+`dotnet test tests\DotReticulum.Applications.Tests\DotReticulum.Applications.Tests.csproj
+-c Release --no-build --nologo --filter
+'FullyQualifiedName~NativeListener_DecryptsDecompressesAndReturnsCompressedMultiMegabyteResource'
+--logger 'console;verbosity=minimal'` passed with `DOTRETICULUM_NATIVE_EXE`
+pointing to that binary. That test exercised an encrypted, compressed
+2,200,017-byte resource flow with a managed peer; it did not exercise the
+specific ingress boundaries or establish Python interop.
 
 ## NuGet library packages
 

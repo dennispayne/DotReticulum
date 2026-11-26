@@ -19,6 +19,8 @@ public class PacketInterfaceManagerTests
         public Exception? StartFailure;
         public Exception? SendFailure;
         public Exception? DisposeFailure;
+        public int HardwareMtu { get; init; } = Packet.Mtu;
+        public bool SupportsMtuDiscovery { get; init; }
         public List<byte[]> Sent { get; } = [];
 
         public ValueTask StartAsync(CancellationToken cancellationToken)
@@ -70,6 +72,109 @@ public class PacketInterfaceManagerTests
 
     private static Packet MakePacket(byte tag) =>
         Packet.Create(PacketType.Data, DestinationType.Plain, new byte[16], new byte[] { tag, 1, 2, 3 });
+
+    // Pinned RNS a29bfb51c468945c96a1ee22cae0114e993e2391:
+    // tests/Interop/ingress_mtu_reference.py exercises actual UDP ingress and signed announces.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task IngressUsesHardwareMtuIndependentlyOfDiscoveryButAnnouncesRemainLimited(bool discovery, bool ifac)
+    {
+        var bearer = new FakeInterface { HardwareMtu = 1064, SupportsMtuDiscovery = discovery };
+        await using var manager = new PacketInterfaceManager([bearer]);
+        using var peer = ifac ? InterfaceAccessCode.Derive("mtu-test", "synthetic") : null;
+        if (ifac) manager.SetInterfaceAccessCode(bearer, InterfaceAccessCode.Derive("mtu-test", "synthetic"));
+        await manager.StartAsync();
+        using var identity = Identity.Generate();
+        var destination = Destination.Create(DestinationType.Single, "ingressmtu", ["test"], identity);
+        var announce500 = Announce.Create(identity, destination, new byte[Packet.Mtu - Packet.Header1Size - Announce.MinPayloadLength]);
+        var oversizedPayload = new byte[announce500.Payload.Length + 1];
+        announce500.Payload.Span.CopyTo(oversizedPayload);
+        const int signedPrefixLength = Identity.KeySize + Destination.NameHashLength + Announce.RandomHashLength;
+        var signed = new byte[Packet.HashLength + signedPrefixLength + oversizedPayload.Length - Announce.MinPayloadLength];
+        destination.Hash.CopyTo(signed, 0);
+        oversizedPayload.AsSpan(0, signedPrefixLength).CopyTo(signed.AsSpan(Packet.HashLength));
+        oversizedPayload.AsSpan(Announce.MinPayloadLength).CopyTo(signed.AsSpan(Packet.HashLength + signedPrefixLength));
+        identity.Sign(signed).CopyTo(oversizedPayload, signedPrefixLength);
+        var announce501 = Packet.Create(PacketType.Announce, DestinationType.Single, destination.Hash, oversizedPayload, mtu: 501);
+        Assert.True(Announce.Validate(announce500).IsValid);
+        Assert.True(Announce.Validate(announce501).IsValid);
+        var packets = new[] { DataPacket(500), DataPacket(501), DataPacket(1064), announce500 };
+        var oversized = DataPacket(1065);
+        var sentinel = MakePacket(9);
+        var frames = new List<byte[]>();
+        foreach (var packet in new[] { packets[0], packets[1], oversized, packets[2], announce501, packets[3] })
+        {
+            var raw = packet.ToArray();
+            var frame = peer is null ? raw : peer.Protect(raw);
+            frames.Add(frame);
+            bearer.Inject(frame);
+        }
+        if (peer is not null)
+        {
+            var invalid = peer.Protect(packets[1].ToArray());
+            invalid[^1] ^= 1;
+            frames.Add(invalid);
+            bearer.Inject(invalid);
+        }
+        var lastFrame = peer is null ? sentinel.ToArray() : peer.Protect(sentinel.ToArray());
+        frames.Add(lastFrame);
+        bearer.Inject(lastFrame);
+
+        await using var incoming = manager.ReceiveWithSourceAsync().GetAsyncEnumerator();
+        foreach (var packet in packets.Append(sentinel))
+        {
+            var received = await Next(incoming);
+            Assert.Same(bearer, received.Source);
+            Assert.Equal(packet.ToArray(), received.Raw.ToArray());
+        }
+
+        var stats = manager.GetStatistics().Single();
+        Assert.Equal(ifac ? 8 : 7, stats.ReceivedPackets);
+        Assert.Equal(frames.Sum(frame => frame.Length), stats.ReceivedBytes);
+        Assert.Equal(ifac ? 3 : 2, stats.MalformedPackets);
+        Assert.Equal(2, stats.ProtocolViolations);
+        Assert.Equal(ifac ? 1 : 0, stats.IfacViolations);
+        Assert.Equal(1, stats.ReceivedAnnounces);
+        Assert.Equal(500 + (peer?.Size ?? 0), stats.ReceivedAnnounceBytes);
+
+        if (discovery)
+        {
+            await manager.SendToAsync(packets[1], bearer);
+            Assert.Single(bearer.Sent);
+        }
+        else
+        {
+            await Assert.ThrowsAsync<ArgumentException>(async () => await manager.SendToAsync(packets[1], bearer));
+            Assert.Empty(bearer.Sent);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task IngressStillEnforcesHardwareMtuBelowStandardPacketMtu(bool discovery)
+    {
+        var bearer = new FakeInterface { HardwareMtu = 300, SupportsMtuDiscovery = discovery };
+        await using var manager = new PacketInterfaceManager([bearer]);
+        await manager.StartAsync();
+        bearer.Inject(DataPacket(300).ToArray());
+        bearer.Inject(DataPacket(301).ToArray());
+        bearer.Inject(MakePacket(1).ToArray());
+        await using var incoming = manager.ReceiveWithSourceAsync().GetAsyncEnumerator();
+        Assert.Equal(300, (await Next(incoming)).Raw.Length);
+        Assert.Equal(1, (await Next(incoming)).Packet.Payload.Span[0]);
+        var stats = manager.GetStatistics().Single();
+        Assert.Equal(3, stats.ReceivedPackets);
+        Assert.Equal(1, stats.MalformedPackets);
+        Assert.Equal(1, stats.ProtocolViolations);
+    }
+
+    private static Packet DataPacket(int length) =>
+        Packet.Create(PacketType.Data, DestinationType.Plain, new byte[16],
+            Enumerable.Repeat((byte)(length % 251), length - Packet.Header1Size).ToArray(), mtu: length);
 
     [Fact]
     public async Task OutgoingSelectionFiltersBroadcastWithoutInventingADirectTransmitProhibition()

@@ -57,9 +57,18 @@ public sealed partial class TransportRouter
         else if (received.Packet.DestinationType == DestinationType.Plain && received.Packet.DestinationHash.Span.SequenceEqual(PathRequestHash))
         {
             var data = received.Packet.Payload.Span;
-            if (data.Length <= Destination.HashLength) return false;
+            if (data.Length < Destination.HashLength) return false;
+            if (data.Length == Destination.HashLength)
+            {
+                _manager.RecordProtocolViolation(received.Source);
+                return false;
+            }
             var tag = data[(data.Length > 32 ? 32 : 16)..];
-            if (tag.Length > Destination.HashLength) tag = tag[..Destination.HashLength];
+            if (tag.Length > Destination.HashLength)
+            {
+                _manager.RecordProtocolViolation(received.Source);
+                tag = tag[..Destination.HashLength];
+            }
             requestKey = Convert.ToHexStringLower(data[..Destination.HashLength]);
             if (!RememberTag(requestKey + Convert.ToHexStringLower(tag))) return false;
             TrafficController(received.Source).ReceivedPathRequest(received.Raw.Length);
