@@ -4,6 +4,7 @@ artifacts/
 TestResults/
 *.user
 .vs/
+.vscode/
 .idea/
 *.trx
 coverage*.xml

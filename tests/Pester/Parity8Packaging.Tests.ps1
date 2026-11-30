@@ -9,7 +9,7 @@ BeforeAll {
     $script:packaging = (Resolve-Path -LiteralPath $PackagingScript).Path
     $script:rid = if ($IsWindows) { 'win-x64' } elseif ($IsLinux) { 'linux-x64' } else { $null }
     if ($null -eq $script:rid) { return }
-    $script:work = [IO.Path]::Combine((Get-Location).Path, '.artifacts', 'p8-packaging-' + [guid]::NewGuid().ToString('N'))
+    $script:work = [IO.Path]::Combine((Get-Location).Path, 'artifacts', 'p8-packaging-' + [guid]::NewGuid().ToString('N'))
     $script:package = [IO.Path]::Combine($script:work, 'package')
     $script:install = [IO.Path]::Combine($script:work, 'installed')
     $null = New-Item -ItemType Directory -Path $script:work

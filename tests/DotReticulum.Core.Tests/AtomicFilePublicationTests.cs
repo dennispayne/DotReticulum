@@ -26,7 +26,24 @@ public sealed class AtomicFilePublicationTests : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        if (!Directory.Exists(root)) return;
+        for (var attempt = 0; attempt < 20; attempt++)
+        {
+            try
+            {
+                Directory.Delete(root, recursive: true);
+                return;
+            }
+            catch (IOException) when (attempt < 19)
+            {
+                Thread.Sleep(50);
+            }
+            catch (UnauthorizedAccessException) when (attempt < 19)
+            {
+                Thread.Sleep(50);
+            }
+        }
+        Directory.Delete(root, recursive: true);
     }
 
     [WindowsPublicationTheory]
@@ -79,10 +96,12 @@ public sealed class AtomicFilePublicationTests : IDisposable
         Assert.Single(Directory.GetFiles(directory));
         var staging = Path.Combine(directory, "rejected");
         File.WriteAllText(staging, "not the winner");
-        using var reader = File.OpenRead(destination);
-        Assert.False(AtomicFilePublication.TryPublishNew(NativePath(staging), NativePath(destination)));
-        Assert.Equal(expected, File.ReadAllBytes(destination));
-        Assert.Equal("not the winner", File.ReadAllText(staging));
+        using (var reader = File.OpenRead(destination))
+        {
+            Assert.False(AtomicFilePublication.TryPublishNew(NativePath(staging), NativePath(destination)));
+            Assert.Equal(expected, File.ReadAllBytes(destination));
+            Assert.Equal("not the winner", File.ReadAllText(staging));
+        }
     }
 
     [Fact]

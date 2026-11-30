@@ -5,7 +5,7 @@ BeforeAll {
     $cli = (Resolve-Path -LiteralPath $Application).Path
     $executable = if ([IO.Path]::GetExtension($cli) -eq '.dll') { 'dotnet' } else { $cli }
     $prefix = @(if ($executable -eq 'dotnet') { $cli })
-    $work = New-Item -ItemType Directory -Path (Join-Path (Get-Location) ('.artifacts\p7-transfer-' + [guid]::NewGuid().ToString('N')))
+    $work = New-Item -ItemType Directory -Path (Join-Path (Get-Location) ('artifacts\p7-transfer-' + [guid]::NewGuid().ToString('N')))
     $shim = Join-Path $PSScriptRoot '..\Interop\rncp_win_shim.py'
 
     function New-TransferConfig([string] $Name, [string] $Type, [int] $Port) {

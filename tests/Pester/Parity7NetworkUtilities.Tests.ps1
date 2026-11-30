@@ -5,7 +5,7 @@ BeforeAll {
     $cli = (Resolve-Path -LiteralPath $Application).Path
     $executable = if ([IO.Path]::GetExtension($cli) -eq '.dll') { 'dotnet' } else { $cli }
     $prefix = @(if ($executable -eq 'dotnet') { $cli })
-    $script:utilityWork = Join-Path (Get-Location) ('.artifacts\p7-network-utilities-' + [guid]::NewGuid().ToString('N'))
+    $script:utilityWork = Join-Path (Get-Location) ('artifacts\p7-network-utilities-' + [guid]::NewGuid().ToString('N'))
     $null = New-Item -ItemType Directory -Path $script:utilityWork
     $script:utilityPorts = [Collections.Generic.HashSet[int]]::new()
     $script:utilityRpcKey = '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f'

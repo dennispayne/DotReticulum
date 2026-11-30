@@ -134,7 +134,7 @@ public sealed class Parity7TransferTests
     [Fact]
     public void AllowedFileLinesAreExactAndMalformedHashesFailClosed()
     {
-        var directory = Path.Combine(Directory.GetCurrentDirectory(), ".artifacts", "p7-transfer-" + Guid.NewGuid().ToString("N"));
+        var directory = Path.Combine(Directory.GetCurrentDirectory(), "artifacts", "p7-transfer-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         var file = Path.Combine(directory, "allowed_identities");
         try

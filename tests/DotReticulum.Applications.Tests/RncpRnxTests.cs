@@ -10,7 +10,7 @@ public class RncpRnxTests
     [Fact]
     public async Task ConcurrentSameNameReceivesRetryAtomicMoveCollisionWithoutLosingEitherFile()
     {
-        var directory = Path.Combine(Environment.CurrentDirectory, ".artifacts", "rncp-collision-" + Guid.NewGuid().ToString("N"));
+        var directory = Path.Combine(Environment.CurrentDirectory, "artifacts", "rncp-collision-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         using var selected = new Barrier(2);
         try
@@ -43,7 +43,7 @@ public class RncpRnxTests
     [Fact]
     public void ReceiveSaveDoesNotRetryNonFileCollisionOrIgnoreCancellation()
     {
-        var directory = Path.Combine(Environment.CurrentDirectory, ".artifacts", "rncp-save-failure-" + Guid.NewGuid().ToString("N"));
+        var directory = Path.Combine(Environment.CurrentDirectory, "artifacts", "rncp-save-failure-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         try
         {
