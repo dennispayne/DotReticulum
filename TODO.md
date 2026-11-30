@@ -16,6 +16,12 @@ establish hardware interoperability.
 - [ ] Document a human-oriented map of Unit, Integration (including mixed-peer
   interoperability), and shared comparative Compatibility tests: purposes,
   prerequisites, local commands, CI flow, results, skips and evidence limits.
+- [ ] Review C# test organization within the existing project-per-library
+  structure. Replace phase-based names with behavior-based names where useful,
+  group large suites by feature, and audit Unit/Integration/Live classification
+  and explicit prerequisite skips. Preserve cases, reference-vector provenance,
+  CI filters and coverage; update current selectors and documentation when names
+  change, without rewriting historical records.
 - [ ] Inventory the Pester cases and their current runners, tags and inputs.
   Organize process and tooling tests by behavior, replace `Parity*.Tests.ps1`
   filenames and phase-named descriptions, and update all active callers and
