@@ -23,6 +23,13 @@ Build and Static analysis and rejected failed Test `46567666026`. A real
 successful post-change release gate remains unverified until a tagged commit
 has successful matching CI and a new release is authorized.
 
+For commit `71789f090bffd7d089edaafdc8e0583ce69fa427`, Build `46572198663`
+and Static analysis `46572198652` passed. Test `46572706950` failed when all
+three native candidates could not establish the hosted reference link; the
+upstream baseline and dependent reference-dependent integration were not
+available. Running the gate against that exact commit rejected the failed
+Test. Claims `46574162675` succeeded and published the actual outcomes.
+
 ## Release v1.5.7.188
 
 The annotated tag `v1.5.7.188` targets commit
