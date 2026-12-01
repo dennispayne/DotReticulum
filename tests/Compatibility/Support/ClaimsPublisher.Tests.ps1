@@ -223,6 +223,31 @@ Describe 'Trusted claims publisher provenance' {
             Should -Throw '*No successful source job precedes*'
     }
 
+    It 'attributes repeated selective-rerun job records to the original attempt' {
+        $original = @{
+            name = 'Reference retrieval (osx-arm64)'; attempt = 1; id = 100
+            started_at = '2026-11-30T12:00:00Z'; completed_at = '2026-11-30T12:05:00Z'
+            status = 'completed'; conclusion = 'success'
+            steps = @(@{ name = 'Execute T001'; conclusion = 'success' })
+        }
+        $replay = $original.Clone()
+        $replay.attempt = 2
+        $replay.id = 200
+        $rerun = $original.Clone()
+        $rerun.attempt = 2
+        $rerun.id = 201
+        $rerun.started_at = '2026-11-30T12:10:00Z'
+        $rerun.completed_at = '2026-11-30T12:15:00Z'
+        $jobs = @(Get-ClaimsOriginalAttemptJobs -Jobs @($rerun, $replay, $original))
+        $jobs.Count | Should -Be 2
+        $jobs[0].id | Should -Be 100
+        $jobs[0].attempt | Should -Be 1
+        $jobs[1].id | Should -Be 201
+        $replay.conclusion = 'failure'
+        { Get-ClaimsOriginalAttemptJobs -Jobs @($original, $replay) } |
+            Should -Throw '*Inconsistent repeated job*'
+    }
+
     It 'ties exact artifacts to job completion and refuses ambiguous or wrong-job evidence' {
         $job = @{
             name = 'Reference retrieval (linux-x64)'

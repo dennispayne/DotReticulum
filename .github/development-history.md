@@ -97,7 +97,23 @@ reference-dependent cases could not run. Linux Unit also exposed a race in
 `PacketInterfaceManagerTests.SpawnedChildrenAreAdoptedReceivedFromAndRemovedWhenTheirStreamEnds`:
 removal from the manager precedes asynchronous child disposal. The test now
 waits for both conditions before asserting the exact disposal count. Its
-focused Release test passed on Windows; hosted verification remains pending.
+focused Release test passed on Windows; the subsequent hosted Linux Unit job
+also passed.
+
+For commit `06975d188838724ef8a68d9912a708a14cd2dfe0`, Build
+`46551931497` and Static analysis `46551931536` succeeded. Test `46552415740`
+passed all three Unit jobs; Windows and macOS T001 passed with routine route
+chatter suppressed, but Linux could not establish the hosted link. Its missing
+canonical bundle left reference-dependent work unavailable; unrelated CLI and
+contract cases continued. A selective failed-job rerun also failed Linux
+retrieval. Claims run `46553711059` published the first attempt accurately,
+but rerun publication `46555175289` failed closed: GitHub's attempt job
+inventories repeated unchanged jobs with new IDs and the same original timing.
+The publisher now retains the original execution for identical repeated job
+records and rejects inconsistent repeats. Pester 5.7.1 passed all 20 focused
+publisher cases, the logic was checked against both actual job inventories, and
+`pwsh -NoProfile -File tools\Invoke-PowerShellAnalysis.ps1` found zero issues.
+Hosted rerun publication remains to be verified.
 
 The candidate reference-fetch harness now suppresses routine path-request and
 destination-hop lines in successful test console output while retaining the

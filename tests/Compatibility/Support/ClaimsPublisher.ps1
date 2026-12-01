@@ -289,6 +289,31 @@ function Get-ClaimsReportAttempt {
     return [int]$eligible[0].attempt
 }
 
+function Get-ClaimsOriginalAttemptJobs {
+    param([Parameter(Mandatory)] [object[]] $Jobs)
+
+    $originals = [System.Collections.Generic.List[object]]::new()
+    foreach ($job in @($Jobs | Sort-Object { [int]$_.attempt })) {
+        $matches = @($originals | Where-Object {
+            $_.name -ceq $job.name -and $_.started_at -ceq $job.started_at -and
+            $_.completed_at -ceq $job.completed_at
+        })
+        if ($matches.Count -gt 1) { throw "Ambiguous repeated job '$($job.name)'." }
+        if (!$matches.Count) {
+            $originals.Add($job)
+            continue
+        }
+        $original = $matches[0]
+        if ([int]$original.attempt -ge [int]$job.attempt -or
+            $original.status -cne $job.status -or $original.conclusion -cne $job.conclusion -or
+            (ConvertTo-Json -InputObject $original.steps -Depth 20 -Compress) -cne
+            (ConvertTo-Json -InputObject $job.steps -Depth 20 -Compress)) {
+            throw "Inconsistent repeated job '$($job.name)'."
+        }
+    }
+    return @($originals)
+}
+
 function Test-ClaimsArtifactProducedByJob {
     param(
         [Parameter(Mandatory)] [System.Collections.IDictionary] $Artifact,

@@ -100,7 +100,7 @@ function Get-ClaimsAttemptJobs {
             $jobs.Add($job)
         }
     }
-    return @($jobs)
+    return @(Get-ClaimsOriginalAttemptJobs -Jobs @($jobs))
 }
 
 function Get-ClaimsArtifacts {

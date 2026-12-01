@@ -35,7 +35,7 @@ establish hardware interoperability.
   tests and Upstream/Linux/macOS/Windows outcomes, including uncovered claims
   and unavailable, skipped or failed results; never infer a whole-claim pass.
   Preserve the existing per-test Compatibility summary and commit-pinned links.
-- [x] Publish the claims snapshot after trusted main-branch Test runs, with
+- [ ] Publish the claims snapshot after trusted main-branch Test runs, with
   tested commit, reference pin, run and attempt provenance. Prevent stale runs,
   concurrent updates and untrusted artifacts from overwriting newer evidence;
   make incomplete or failed runs explicit and avoid a documentation-triggered
