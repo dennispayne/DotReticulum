@@ -67,6 +67,25 @@ with zero findings. Badge producer regressions exercise both legacy and
 exact-Build titles, PR rejection, mismatched producers and unsuccessful Tests.
 Hosted publication and Linux SCM verification remain pending.
 
+For commit `d0bc093a963d2d6c0d0cab4ae622b791469dc3c6`, hosted Build
+`46547069434` succeeded on all three platforms and Static analysis
+`46547069397` completed; its Python scan reported one existing 1024-bit RSA
+fixture warning, while the other scans had no findings. Test `46547465426`
+ran all four Compatibility candidates successfully, including each staged
+T001 and the upstream Git helper. Linux Integration passed, including the
+previously failing SCM simulation. Windows Integration failed one impaired
+native Buffer reverse-send case: the pinned peer reported sending the full
+response, but the native process did not finish before its deadline. This is
+not evidence of a resolved impaired-link issue.
+
+The first hosted Claims publication (`46549327607`) failed because the
+publisher's strict mode exposed a null event access in `Resolve-TestBuild.ps1`.
+The resolver now handles an explicitly selected Build without event data under
+strict mode, with a focused Pester regression. The upstream Compatibility
+artifact also unnecessarily retained its entire temporary Git repository
+(360 MB); its upload now retains only the report, NUnit results and retrieval
+provenance. A new hosted run is required to verify these corrections.
+
 ## Path-request ingress accounting
 
 On Windows, the pinned RNS 1.5.7 checkout

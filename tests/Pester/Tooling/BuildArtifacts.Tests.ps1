@@ -72,6 +72,15 @@ Describe 'Cross-workflow Build selection' -Tag Tooling {
         Should -Invoke gh -Times 1 -Exactly -ParameterFilter { $Endpoint -eq 'repos/example/project/actions/runs/42' }
     }
 
+    It 'resolves an explicit Build without event data under strict mode' {
+        $selection = & {
+            Set-StrictMode -Version Latest
+            & $resolver -RunId 42 -Repository example/project -EventPath '' -PassThru
+        }
+        $selection.Commit | Should -BeExactly ('a' * 40)
+        $selection.Attested | Should -BeTrue
+    }
+
     It 'rejects <Problem> before exporting a producer' -ForEach @(
         @{ Problem = 'a foreign workflow'; Field = 'path'; Value = '.github/workflows/release.yml' }
         @{ Problem = 'a failed Build'; Field = 'conclusion'; Value = 'failure' }

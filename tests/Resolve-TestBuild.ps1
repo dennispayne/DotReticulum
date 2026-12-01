@@ -87,7 +87,7 @@ if ($RequestPath -or $RequestProducerOnly) {
     }
     if ($RunId -and $RunId -cne $request.build_run_id) { throw 'Build selection differs from the Test request.' }
     $RunId = $request.build_run_id
-} elseif ($eventData.workflow_run) {
+} elseif ($null -ne $eventData -and $eventData.workflow_run) {
     if ($RunId -and $RunId -ne [string]$eventData.workflow_run.id) { throw 'Build selection differs from the triggering run.' }
     $RunId = [string]$eventData.workflow_run.id
 }
@@ -106,7 +106,7 @@ if ($run.repository.full_name -cne $Repository -or
     throw 'Producer must be a successful Build running in this repository.'
 }
 $trusted = $run.event -in 'push', 'workflow_dispatch' -and $run.head_branch -eq 'main'
-if (!$trusted -and ($requestTrigger -or !$eventData.workflow_run)) {
+if (!$trusted -and ($requestTrigger -or $null -eq $eventData -or !$eventData.workflow_run)) {
     throw 'Scheduled/manual Test requires a successful main Build.'
 }
 $artifacts = Read-GitHub "repos/$Repository/actions/runs/$RunId/artifacts?per_page=100"
