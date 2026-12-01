@@ -155,7 +155,7 @@ public sealed class Packet
         return true;
     }
 
-    /// <summary>Serialises into <paramref name="destination"/>; returns bytes written. Throws if the buffer is too small.</summary>
+    /// <summary>Serializes into <paramref name="destination"/>; returns bytes written. Throws if the buffer is too small.</summary>
     public int WriteTo(Span<byte> destination)
     {
         var length = Length;

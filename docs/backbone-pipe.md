@@ -2,7 +2,7 @@
 
 ## Backbone interface
 
-The Backbone interface is a fast TCP bearer intended for interconnecting Reticulum instances. It uses HDLC framing, represents every accepted connection as a separate peer, reconnects as a client, and applies queue-pressure control. As in upstream, **this interface type is only supported on Linux and Android**, and in this implementation only Linux is exercised.
+The Backbone interface is a fast TCP bearer intended for interconnecting Reticulum instances. It uses HDLC framing, represents every accepted connection as a separate peer, reconnects as a client, and applies queue-pressure control. Among the desktop platforms, this interface type is supported and exercised on Linux.
 
 A Backbone interface is either a listener or a remote. It becomes a remote when you give it a target host.
 
@@ -40,7 +40,7 @@ A Backbone interface is either a listener or a remote. It becomes a remote when 
 
 ### Automated blocking
 
-Listeners automatically block fast-flapping clients that repeatedly connect for a short time and then disconnect. The values below are the defaults, so you only need them to change the behaviour.
+Listeners automatically block fast-flapping clients that repeatedly connect for a short time and then disconnect. The values below are the defaults, so you only need them to change the behavior.
 
 ```
 [[Backbone Listener]]
@@ -85,9 +85,9 @@ A peer is blocked only once its flap count exceeds the grace value. Flap counts 
 | `fast_flapping_block_time` | 720 minutes | Block duration |
 | `bitrate` | 100 Mbit/s | Generic bitrate estimate |
 
-A listener needs a port and either an address or a device. The hardware MTU is 1 MiB and the default IFAC size is 16 bytes. Upstream accepts an `i2p_tunneled` setting for Backbone, but the pinned Backbone source does not implement I2P tunnel behaviour, and the native runtime does not accept the key.
+A listener needs a port and either an address or a device. The hardware MTU is 1 MiB and the default IFAC size is 16 bytes. Upstream accepts an `i2p_tunneled` setting for Backbone, but the pinned Backbone source does not implement I2P tunnel behavior, and the native runtime does not accept the key.
 
-### Behaviour
+### Behavior
 
 Backbone uses HDLC framing (`0x7e` flag, `0x7d` escape, XOR `0x20`). A listener sends through its children, never through the parent, so routing can exclude the ingress peer. Queue-full, offline and stalled sends fail explicitly and are diagnosed. Successful queue admission on a client does not confirm that the remote received the packet.
 
@@ -126,7 +126,7 @@ The Pipe interface lets Reticulum use any program as an interface through its st
 
 The command is split into a program and arguments using POSIX shell-like rules, then launched directly without a shell. No PowerShell or other shell is invoked implicitly. Standard error is inherited. Hardware MTU is 1064 bytes, the default IFAC size is 8 bytes, and the receive queue holds 256 frames by default.
 
-### Behaviour
+### Behavior
 
 Reticulum writes HDLC-framed packets to the program's stdin and reads packets from its binary stdout. If the initial launch fails, the error is surfaced to the owner. After a later exit, end of file or read failure, the program is restarted after the respawn delay. A partial frame from the old process is never replayed. Writes are serialized and bounded, and a failed write terminates the owned process so the next frame is not corrupted. Disposal terminates and awaits only the process the interface started.
 
@@ -138,18 +138,18 @@ The native `PipePacketInterface` API takes a program and an argument list and do
 
 - Native Backbone scopes shared ingress and flap state to the owning manager and bounds the flap table.
 - When hosted by the router, queue pressure is measured on the router's actual DATA scheduler queue, not the manager's merge queue.
-- Native Backbone honours `connect_timeout`. The upstream client parses it but uses a fixed five-second constant.
+- Native Backbone honors `connect_timeout`. The upstream client parses it but uses a fixed five-second constant.
 - Native Backbone clients try resolved addresses in order.
 - The native Pipe decoder uses alternating flags and rejects malformed or oversized frames. Upstream accepts unknown escapes and can forward a truncated, corrupt packet.
 - Pipe receive memory is bounded.
 
 ## Platform notes
 
-Backbone keeps the upstream Linux and Android platform gate. Linux x64 is exercised. Backbone on Windows and macOS is unsupported, and Android behaviour is not established by the platform gate alone. Pipe uses .NET process and stream APIs and is exercised on Windows x64 and Linux x64.
+Backbone keeps the upstream platform gate. Linux x64 is exercised; Backbone on Windows and macOS is unsupported. Pipe uses .NET process and stream APIs and is exercised on Windows x64 and Linux x64.
 
 ## Verification
 
 - `BackboneTests`, `BackboneSharedIngressTests` and `PipeTests` cover bounded framing, child isolation, queue feedback, flap limits, process ownership, restart and cancellation.
 - `GenerateParity6BackbonePipeVectors.py` invokes pinned reference methods through controlled adapters.
 
-Linux bearer selection and Windows Pipe process fixtures are exercised. These tests do not certify physical networks or Backbone support on macOS or Android.
+Linux bearer selection and Windows Pipe process fixtures are exercised. These tests do not certify physical networks or Backbone support on macOS.

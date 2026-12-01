@@ -223,6 +223,56 @@ Describe 'Trusted claims publisher provenance' {
             Should -Throw '*No successful source job precedes*'
     }
 
+    It 'links only a uniquely identified completed producing step and otherwise falls back to the job' {
+        $job = @{
+            name = 'Reference retrieval (linux-x64)'; id = 987654; attempt = 1; status = 'completed'
+            html_url = "https://github.com/$claimsRepository/actions/runs/1001/job/987654"
+            steps = @(@{ name = 'Execute T001 with this native candidate'; number = 5; status = 'completed'; conclusion = 'failure' })
+        }
+        $row = @{ Id = 'T001'; Result = 'Failed' }
+        $result = New-ClaimsResultEvidence -Candidate Linux -ReportRow $row -Job $job -Repository $claimsRepository -RunId 1001
+        $result.evidenceUrl | Should -BeExactly "$($job.html_url)#step:5:1"
+        $result.stepNumber | Should -Be 5
+        $job.steps[0].conclusion = 'skipped'
+        $result = New-ClaimsResultEvidence -Candidate Linux -ReportRow $row -Job $job -Repository $claimsRepository -RunId 1001
+        $result.evidenceUrl | Should -BeExactly $job.html_url
+        $result.Contains('stepNumber') | Should -BeFalse
+        $job.steps[0].conclusion = 'failure'
+        $job.steps += $job.steps[0]
+        $result = New-ClaimsResultEvidence -Candidate Linux -ReportRow $row -Job $job -Repository $claimsRepository -RunId 1001
+        $result.evidenceUrl | Should -BeExactly $job.html_url
+        $job.name = 'Compatibility (linux-x64)'
+        $job.steps = @(@{ name = 'Run remaining shared scenarios'; number = 9; status = 'completed'; conclusion = 'success' })
+        $result = New-ClaimsResultEvidence -Candidate Linux -ReportRow @{ Id = 'T002'; Result = 'Passed' } `
+            -Job $job -Repository $claimsRepository -RunId 1001
+        $result.evidenceUrl | Should -BeExactly "$($job.html_url)#step:9:1"
+        $job.name = 'Compatibility / Upstream'
+        $job.steps = @(@{ name = 'Execute the same shared scenarios with upstream as the candidate'; number = 6; status = 'completed'; conclusion = 'success' })
+        $result = New-ClaimsResultEvidence -Candidate Upstream -ReportRow @{ Id = 'T002'; Result = 'Passed' } `
+            -Job $job -Repository $claimsRepository -RunId 1001
+        $result.evidenceUrl | Should -BeExactly "$($job.html_url)#step:6:1"
+    }
+
+    It 'uses the job link when producing step metadata is absent or incomplete' {
+        Set-StrictMode -Version Latest
+        $job = @{
+            name = 'Reference retrieval (linux-x64)'; id = 987654; attempt = 1; status = 'completed'
+            html_url = "https://github.com/$claimsRepository/actions/runs/1001/job/987654"
+        }
+        $row = @{ Id = 'T001'; Result = 'Failed' }
+        foreach ($case in 'absent', 'null', 'empty', 'incomplete') {
+            switch ($case) {
+                'absent' { $job.Remove('steps') }
+                'null' { $job.steps = $null }
+                'empty' { $job.steps = @() }
+                'incomplete' { $job.steps = @(@{ name = 'Execute T001 with this native candidate' }) }
+            }
+            $result = New-ClaimsResultEvidence -Candidate Linux -ReportRow $row -Job $job -Repository $claimsRepository -RunId 1001
+            $result.evidenceUrl | Should -BeExactly $job.html_url
+            $result.Contains('stepNumber') | Should -BeFalse
+        }
+    }
+
     It 'attributes repeated selective-rerun job records to the original attempt' {
         $original = @{
             name = 'Reference retrieval (osx-arm64)'; attempt = 1; id = 100

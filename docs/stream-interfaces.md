@@ -105,7 +105,7 @@ The reconnect delay is five seconds. Resolved addresses are tried in order withi
 
 The serial port runs with no handshake, but DTR and RTS stay asserted, as they do with pyserial. Hardware MTU is 564 bytes and the default IFAC size is 8 bytes. The daemon reopens a failed port after five seconds.
 
-## Behaviour
+## Behavior
 
 ### TCP
 
@@ -138,7 +138,7 @@ Receive buffering is bounded at 256 queued frames plus the producer's frame and 
 
 - The native decoders reject malformed escapes and overlong frames. Upstream accepts malformed escape sequences and can forward an oversized serial prefix.
 - The TCP server admits at most 64 clients. Upstream has no limit.
-- Native TCP honours `connect_timeout`. Upstream parses the setting but uses a fixed five-second timeout.
+- Native TCP honors `connect_timeout`. Upstream parses the setting but uses a fixed five-second timeout.
 - The native client tries every resolved address in order. Upstream uses only the first.
 - Standalone TCP and serial constructors make reconnection opt-in. Daemon wiring selects upstream-style reconnection.
 

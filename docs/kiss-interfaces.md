@@ -84,7 +84,7 @@ Radio spectrum is legally regulated, and the rules vary around the world. It is 
 
 The hardware MTU is 564 bytes, and AX.25 framing uses 16 bytes of that. The default IFAC size is 8 bytes; IFAC is applied by the interface manager. The AX.25 interface has no beacon setting, matching upstream.
 
-## Behaviour
+## Behavior
 
 ### TNC setup
 
@@ -122,7 +122,7 @@ The interface uses the .NET serial provider or a caller-owned stream. Simulator 
 
 ## Verification
 
-- `KissTests` exercises KISS and AX.25 framing, configuration, READY, beacon and parser behaviour using recording serial adapters and a controlled clock.
+- `KissTests` exercises KISS and AX.25 framing, configuration, READY, beacon and parser behavior using recording serial adapters and a controlled clock.
 - `GenerateParity6KissVectors.py` generates vectors from the pinned source using recording serial and owner adapters. No physical serial constructor is invoked and no device is opened.
 
 Software tests do not establish physical TNC or live radio interoperability.

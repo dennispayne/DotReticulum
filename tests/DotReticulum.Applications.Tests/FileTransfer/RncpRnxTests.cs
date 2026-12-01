@@ -95,7 +95,7 @@ public class RncpRnxTests
     }
 
     [Fact]
-    public async Task Rncp_SendFetchAndAuthorisation()
+    public async Task Rncp_SendFetchAndAuthorization()
     {
         var (server, client, dir) = ReticulumNodeTests.Pair();
         try

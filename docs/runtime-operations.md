@@ -26,7 +26,7 @@ As in upstream, the first program to start a Reticulum node on a system creates 
 | --- | --- | --- |
 | `share_instance` | `yes` | Create or join a shared instance. |
 | `instance_name` | `default` | Abstract Unix socket name. Must be nonempty, without path separators. |
-| `shared_instance_type` | `unix` where supported, otherwise TCP | `tcp` or `unix`. Abstract Unix sockets need Linux or Android; on other platforms, such as Windows, the instance uses TCP. |
+| `shared_instance_type` | `unix` where supported, otherwise TCP | `tcp` or `unix`. Linux uses abstract Unix sockets; Windows and macOS use TCP. |
 | `shared_instance_port` | `37428` | TCP port for the local data bearer. |
 | `instance_control_port` | `37429` | TCP port for the control connection. |
 | `rpc_key` | derived | Hexadecimal key for the control connection. |
@@ -76,7 +76,7 @@ Results:
 
 `PacketInterfaceManager.AttachAsync` takes ownership of a newly registered interface. If initialization fails, that interface and any peers it accepted are cleaned up. Detach cancels blocked receives, drops queued packets from that source, disposes its peers and joins the receiver work.
 
-Runtime hosts keep their receive channel open while it is temporarily empty. Standalone managers keep their default behaviour of completing when all receivers end.
+Runtime hosts keep their receive channel open while it is temporarily empty. Standalone managers keep their default behavior of completing when all receivers end.
 
 Autoconnected leaf bearers use explicit failure isolation. An ended receive loop reports the error without completing the daemon channel, and the discovery lease keeps ownership until its offline-grace or detach policy releases it. Faults in ordinary configured top-level interfaces remain terminal.
 
@@ -150,7 +150,7 @@ Discovery executable metadata, such as `location_cmd`, is denied by default; see
 
 Upstream autoconnect eligibility is Backbone-only, including its implementation and version policy. Unverified implementations require the explicit source-compatible opt-in, `autoconnect_unverified_implementations`.
 
-- On Linux and Android, autoconnect uses the native Backbone client with scoped DATA-pressure and egress and flap controls.
+- On Linux, autoconnect uses the native Backbone client with scoped DATA-pressure and egress and flap controls.
 - Other platforms use the explicitly compatible bounded TCP/HDLC adapter, with a five-second initial connection deadline. This is not a claim of native Backbone support on those platforms.
 
 Active connections release bootstrap-only interfaces. Offline removal and bootstrap restoration keep explicit leases. Published IFAC credentials configure authentication before the bearer is attached. Gravity and internal-announcement overrides use the same operational controls as configured interfaces, and reconnect keeps that configuration.
@@ -264,7 +264,7 @@ Identity names passed to `LoadOrCreateIdentity` are relative ASCII file paths be
 - External interfaces are statically compiled and explicitly registered. User `.py` files and runtime plug-ins are not loaded.
 - The control connection carries MessagePack, not pickle.
 - Discovery executable metadata is denied by default and must be explicitly allowed. Windows native executable support is a deliberate extension of upstream's Unix-only execution.
-- Autoconnect outside Linux and Android uses a compatible bounded TCP/HDLC adapter rather than the native Backbone client.
+- On Windows and macOS, autoconnect uses a compatible bounded TCP/HDLC adapter rather than the native Backbone client.
 - KISS publication with an integer `discovery_modulation` is diagnosed instead of failing as the pinned runtime does.
 - Statistics use `null` for values a bearer cannot measure, and add separately named decoded-packet and .NET profiling fields.
 
@@ -273,11 +273,10 @@ Identity names passed to `LoadOrCreateIdentity` are relative ASCII file paths be
 - Discovery vectors do not prove RF reception or physical peer discovery.
 - Actual Python Backbone execution is platform-specific evidence, separate from the controlled compatible HDLC adapter.
 - Anonymous datagrams cannot be rejected by sender identity.
-- The Linux and Android native Backbone path has no Android verification; Android is outside the roadmap.
 - A failed reload does not restore the previous interface.
 
 ## Verification
 
-`tests/DotReticulum.Applications.Tests/RuntimeOperationsTests.cs`, `SharedRuntimeTests.cs`, `SharedHostIntegrationTests.cs` and `RuntimeStateStoreTests.cs` cover owned interfaces, shared-instance behaviour, discovery, persistence and failure handling.
+`tests/DotReticulum.Applications.Tests/RuntimeOperationsTests.cs`, `SharedRuntimeTests.cs`, `SharedHostIntegrationTests.cs` and `RuntimeStateStoreTests.cs` cover owned interfaces, shared-instance behavior, discovery, persistence and failure handling.
 
-Windows x64 and Linux x64 are exercised. macOS ARM64 builds and passes the managed suite and the NativeAOT resource test. Android and other platforms outside these CI targets are outside the roadmap and remain unverified. Desktop RNode BLE and other missing or partial providers are tracked in [TODO.md](../TODO.md).
+Windows x64 and Linux x64 are exercised. macOS ARM64 builds and passes the managed suite and the NativeAOT resource test. Platforms outside these CI targets are outside the roadmap and remain unverified. Desktop RNode BLE and other missing or partial providers are tracked in [TODO.md](../TODO.md).

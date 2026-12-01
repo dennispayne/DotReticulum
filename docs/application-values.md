@@ -65,7 +65,7 @@ Both readers reject duplicate keys, including numerically equivalent keys and bi
 
 ### Legacy view
 
-Existing runtime, persistence, Git and LXMF consumers keep the legacy projection and are not migrated implicitly. A binary key that collides with a text key fails explicitly instead of silently losing a field. The legacy view is not lossless, so you must not repack it to reproduce binary-key wire bytes.
+Existing runtime, persistence and Git consumers keep the legacy projection and are not migrated implicitly. A binary key that collides with a text key fails explicitly instead of silently losing a field. The legacy view is not lossless, so you must not repack it to reproduce binary-key wire bytes.
 
 ### Application view
 

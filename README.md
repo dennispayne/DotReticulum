@@ -35,8 +35,6 @@ For Reticulum itself, read the upstream [Reticulum manual](https://reticulum.net
 - The upstream utility set as one NativeAOT executable: `rnsd`, `rnstatus`, `rnpath`, `rnprobe`, `rnid`, `rncp`, `rnx`, `rnsh` and `rnodeconf`, plus `rngit`, `git-remote-rns` and `rngcs` for Git over Reticulum
 - Idiomatic, trimming- and NativeAOT-friendly .NET, with asynchronous I/O, cancellation, bounded resource use and no reflection-based serialization
 
-LXMF (DotLXMF) and a .NET-specific telemetry tool (DotTelemetry) live in the separate [DotReticulum.Ecosystem](https://github.com/dennispayne/DotReticulum.Ecosystem) repository.
-
 These features are a target, not a claim of complete parity. See [Compatibility](#compatibility) for what has actually been verified.
 
 ## Reference implementation
@@ -47,7 +45,7 @@ The Python code in the upstream repository is the Reference Implementation of Re
 - **GitHub mirror.** [github.com/markqvist/Reticulum](https://github.com/markqvist/Reticulum) is a public mirror of that repository ("all development is happening elsewhere"). It is an easy place to browse the upstream code. DotReticulum uses it only as a secondary comparison source, never as the origin of a new reference pin.
 - **Manual.** [reticulum.network/manual](https://reticulum.network/manual/).
 
-The current target is **RNS 1.5.7**, upstream commit `a29bfb51c468945c96a1ee22cae0114e993e2391`. The Python reference environment used by the test harnesses also pins LXMF 1.2.1; LXMF itself is implemented in DotReticulum.Ecosystem.
+The current target is **RNS 1.5.7**, upstream commit `a29bfb51c468945c96a1ee22cae0114e993e2391`.
 
 ## Installation
 
@@ -87,33 +85,18 @@ Raw Curve25519 uses Bouncy Castle, because .NET has no portable raw Ed25519/X255
 
 ## Compatibility
 
-In this project, "live" means a real, unmodified Python reference node in the pinned environment. Unit vectors and loopback tests are not live interoperability. The [contract reference](docs/compatibility-contracts.md) gives the status and evidence for each upstream contract, and open gaps are tracked in [TODO.md](TODO.md).
+In this project, "live" means a real, unmodified Python reference node in the pinned environment. Unit vectors and loopback tests are not live interoperability.
 
-CI runs a shared Compatibility suite: the same upstream-advertised acceptance scenarios, executed against Python RNS and against the native .NET candidates on Linux, macOS and Windows. Multi-node scenarios keep upstream as the fixed peer, with upstream-to-upstream as the baseline, and each .NET candidate fetches the reference with its own `rngit`. Each result row is a real Pester test outcome, not a calculated verdict. See the [claims snapshot](docs/Claims.md), [testing guide](docs/testing.md) and [How compatibility is tested](docs/compatibility-contracts.md#how-compatibility-is-tested) for the details.
+The [Compatibility claims snapshot](docs/Claims.md) reports individual Pester outcomes for the pinned Python reference and native Linux, macOS and Windows candidates. It links each test to its source and does not infer a claim-level pass. See the [testing guide](docs/testing.md) for the test and CI process.
 
-This is bounded evidence, not comprehensive parity. For example, the Channel case covers Buffer message encoding, not the general reader and writer APIs, loss or soak, and the routing cases do not establish alternate routes, RF or impaired meshes. Windows `rncp` peer cases disclose a file-retention workaround, described in [Contributing](.github/CONTRIBUTING.md#moving-to-a-new-upstream-release).
-
-| Area | Status |
-| --- | --- |
-| Crypto, identities, tokens, packets, destinations | Reference-generated vectors, including malformed and boundary input; exercised live |
-| UDP, TCP client and server, HDLC | Live against Python in both directions |
-| Announces, ratchets, paths, routing, `rnsd` | Live with Python and .NET transports in both directions, including IFAC, a rate-limited latent link and reconnects |
-| Runtime configuration, shared instances, management, discovery | Both roles tested against Python; persistence and restart covered |
-| Transport probes and configured packet proofs | Observed at actual-primary startup. Windows NativeAOT: implicit and explicit receipts in both directions, a native transport hop, refused links and abrupt identity-preserving restart. New Linux replay and other bearers remain unverified; see [rnsd](docs/rnsd.md) |
-| Create-only filesystem publication | Windows NativeAOT identities: concurrent creation and restart at long Unicode local and loopback UNC paths, including extended prefixes, without a long-path manifest. Linux native regression verified. See [runtime state](docs/runtime-state.md) |
-| Links, requests, resources, Channel, Buffer | Live in both directions with multi-megabyte payloads, loss, retries and teardown recovery |
-| Auto, Backbone, Pipe, KISS, RNode, Weave, I2P | Software and process tests; live Python Auto and Backbone. One Windows RAK4631 passed managed and native receive-only startup and reopen, live configuration and radio-off control. Java I2P: a persisted local-destination bearer restart exchanges DATA for .NET and upstream, and Windows native fresh and reused-configuration probes pass with validated proofs; public-tunnel restart still fails. No over-the-air radio acceptance |
-| `rncp`, `rnx` | Live in both directions |
-| `rngit`, `git-remote-rns`, `rngcs` | Clone, fetch and push against the pinned Python server; hosting, releases, work documents and signing; verified fetch of the hosted upstream |
-| `rnid`, `rnstatus`, `rnpath`, `rnprobe`, `rnsh`, `rnodeconf` | Windows and Linux native-process tests against Python. One Windows RAK4631 passed native USB DFU/reflash and reversible EEPROM persistence and restoration; no RF acceptance |
-| Mixed mesh | Measured-window resource loss and retry, and .NET/Python-router recovery. Bounded Windows/Linux/macOS managed endpoint timeout and fresh-session recovery, and Windows managed fresh links through a surviving alternate .NET router after new announcements, in both initiator roles. A separate all-upstream cold-window cancellation is negative evidence, not passing recovery. See [the mesh reference](docs/compatibility-mesh.md) |
+These results are bounded evidence, not comprehensive feature, API, platform or topology parity. A passing scenario covers only its stated inputs, peers, direction, platform and behavior; vectors and loopback tests do not establish live interoperability, and software tests do not establish hardware or RF support. The active remaining work is in [TODO.md](TODO.md).
 
 | Platform | Status |
 | --- | --- |
 | Windows x64 | Built, tested and NativeAOT-published; primary development platform |
 | Linux x64 | Built, tested and NativeAOT-published; Auto and Backbone live-tested |
 | macOS ARM64 | CI builds it, runs the managed suite and an encrypted multi-megabyte native resource transfer; bounded `rnsh` terminal/native flows and actual Python roles verified; native PKG installation and reinstallation verified |
-| Linux ARM/RISC-V, FreeBSD, Android, iOS | Not verified; a managed build is not platform support |
+| Linux ARM/RISC-V, FreeBSD, iOS | Not verified; a managed build is not platform support |
 
 Current acceptance is limited to the existing Windows, Linux x64 and macOS ARM64 Actions targets and testable software behavior. Physical-device testing and other platform targets are outside the roadmap and remain unverified.
 
@@ -130,6 +113,8 @@ So `1.5.7.42` is the forty-second build aimed at RNS 1.5.7. A version number nam
 ### Releases
 
 A release is a `v<version>` tag, such as `v1.5.7.42`, on `main`. Create it with `pwsh tools/New-ReleaseTag.ps1` and push it. The [Release workflow](.github/workflows/release.yml) builds NativeAOT ZIPs and platform installers for `linux-x64`, `win-x64` and `osx-arm64`, and attaches them and SHA-256 checksums to a GitHub release. It also publishes the five `src` libraries to NuGet.org at the same version, using [trusted publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing) rather than a stored API key. A manual run builds the same artifacts and packages without publishing anything.
+
+For pushed version-tag releases, the workflow also publishes the libraries to GitHub Packages. Configure the NuGet source as `https://nuget.pkg.github.com/dennispayne/index.json`; package consumption requires authentication and an account or token with access to the package. Public anonymous access is not guaranteed, and this workflow configuration does not imply that any particular version is already available there.
 
 Each ZIP contains the staged output of `tools/Invoke-DotReticulumPackaging.ps1`; the installers use the same staged files. Installers are unsigned, and the macOS package is not notarized. Existing releases are not changed retroactively. Platform support is only as strong as the recorded evidence; see [installation](docs/installation.md).
 

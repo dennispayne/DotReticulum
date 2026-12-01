@@ -1,6 +1,6 @@
 # Endpoints and signed ratchets
 
-In Reticulum, a *destination* is the addressable endpoint that packets, links and requests are sent to. Its address is derived from an application name, a set of aspects and, for most types, an identity. On top of the address, an endpoint carries behaviour that depends on its direction and type: whether it can announce, how it encrypts, which ratchet keys it holds and which requests it answers.
+In Reticulum, a *destination* is the addressable endpoint that packets, links and requests are sent to. Its address is derived from an application name, a set of aspects and, for most types, an identity. On top of the address, an endpoint carries behavior that depends on its direction and type: whether it can announce, how it encrypts, which ratchet keys it holds and which requests it answers.
 
 DotReticulum splits these two concerns:
 
@@ -75,7 +75,7 @@ Upstream does not cooperate with the `.lock` lease. Simultaneous Python and .NET
 
 ### Runtime-state ratchets
 
-The application's `RuntimeStateStore.OpenPersistentRatchetsAsync` installs the same signed reload-on-decryption-failure for its versioned, destination-bound files. Reload uses the independently owned signer and is unaffected by cancelling the token used to open the ring.
+The application's `RuntimeStateStore.OpenPersistentRatchetsAsync` installs the same signed reload-on-decryption-failure for its versioned, destination-bound files. Reload uses the independently owned signer and is unaffected by canceling the token used to open the ring.
 
 Reload imports keys only. Live retention, rotation timing and enforcement policy are unchanged, as with upstream's key-only reload. A corrupt or missing file fails explicitly, without overwriting the file or discarding usable in-memory keys. No failure causes a fresh key to be announced before it has been persisted.
 
@@ -114,7 +114,7 @@ link.Request("/status",
 
 `Link.Request` installs `maxResponseSize` before transmission and accepts a cancellation token. The limit covers both small responses and resource advertisements. Small-response sizes follow the reference's serialized-value-minus-two convention, including negative sizes for tiny scalar values.
 
-Receipt delivery, final progress and response notifications keep their order, and one failing observer does not affect the others. Cancelling a request settles its task and packet receipt and releases request resources. It does not close the link.
+Receipt delivery, final progress and response notifications keep their order, and one failing observer does not affect the others. Canceling a request settles its task and packet receipt and releases request resources. It does not close the link.
 
 For binary map keys in request data and responses, see [MessagePack application values](application-values.md).
 

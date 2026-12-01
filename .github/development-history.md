@@ -2,6 +2,44 @@
 
 Historical reference only: this file records milestone outcomes and verification evidence; active work is tracked in [TODO.md](../TODO.md), the original roadmap snapshot is [docs/archive/plan.md](../docs/archive/plan.md), and current-state documentation lives in `README.md` and `docs/`. Historical completion does not imply full Reticulum parity.
 
+## Claims presentation, documentation and package feeds
+
+The claims snapshot now shows only the individual outcome in each result
+cell. Its links identify the actual producing test step when the GitHub job
+metadata identifies one, or the job otherwise; they do not claim to identify
+individual Pester output lines. Run and attempt provenance remains separate.
+The existing snapshot was reproduced from Test `46556100161` attempt 1's
+retained retrieval reports and the actual GitHub job records. Its Linux
+failure and upstream unavailable outcome remain visible. C and T tags remain
+the discovery mapping from each real Pester case to its claim and stable ID.
+
+The README links the claims snapshot instead of duplicating an area/status
+table. Outstanding gaps from the retired compatibility documents are tracked
+in `TODO.md`; their prior detailed source inventory and mesh observations
+remain in Git history at commit `28a2426` and in earlier history entries.
+Active documentation no longer describes the retired product or platform
+work. Upstream configuration values and historical reference evidence are
+preserved.
+
+Tagged releases now configure an authenticated, job-owned GitHub Packages
+NuGet source and publish the same five package artifacts to both registries.
+The existing nuget.org publication remains independent; a registry failure is
+reported rather than silently treated as success. GitHub Packages publishing,
+visibility and cross-repository access have not been tested with a real
+release or token.
+
+On Windows, `dotnet build DotReticulum.slnx -c Release --nologo -v quiet`
+passed with zero warnings, and `dotnet test DotReticulum.slnx -c Release
+--no-build --nologo -v quiet` passed 1,918 and skipped 97 with live tests
+disabled. `pwsh -NoProfile -File tests\Invoke-PesterTests.ps1 -ToolingOnly`
+passed 190 and skipped 6 with Pester 6.2.0; package push tests used fake
+credentials and mocked publication. With an isolated Pester 5.7.1 module
+path, `tests\Invoke-PesterTests.ps1 -ToolingOnly` passed 189 and skipped 7,
+and `Invoke-Pester -Path @(".\tests\Compatibility\Support\ClaimsDocument.Tests.ps1",
+".\tests\Compatibility\Support\ClaimsPublisher.Tests.ps1")` passed 35.
+`pwsh -NoProfile -File
+tools\Invoke-PowerShellAnalysis.ps1` found no issues across 80 tracked files.
+
 ## Test navigation and staged reference retrieval
 
 The test reorganization groups C# tests by feature within their existing

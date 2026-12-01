@@ -34,6 +34,9 @@ Publisher metadata schema (also in ClaimsPublisherMetadata.schema.json):
 Candidate keys are Upstream, Linux, macOS, and Windows. Each result maps to its
 actual producer job and attempt; T001 must map to Reference retrieval and other
 native tests to Compatibility. Each candidate report is tied to its SHA-256.
+When the producing job exposes a uniquely identified executed test step, optional
+stepNumber and the corresponding #step:<number>:1 URL target its first log line.
+This identifies the step, not the individual Pester case.
 Omit a candidate entry when no report is available. Unmapped results remain
 visible but unlinked; NotRun results are shown as not run and never linked.
 
@@ -216,7 +219,9 @@ function Assert-PublisherMetadata {
             if ($resultEvidence -isnot [System.Collections.IDictionary]) {
                 throw "Evidence for $candidate $testId must be an object."
             }
-            Assert-ExactFields $resultEvidence @('jobId', 'attempt', 'jobName', 'evidenceUrl') "$candidate $testId evidence"
+            $fields = @('jobId', 'attempt', 'jobName', 'evidenceUrl')
+            if ($resultEvidence.Contains('stepNumber')) { $fields += 'stepNumber' }
+            Assert-ExactFields $resultEvidence $fields "$candidate $testId evidence"
             foreach ($field in 'jobId', 'attempt') {
                 if (($resultEvidence[$field] -isnot [long] -and $resultEvidence[$field] -isnot [int]) -or
                     $resultEvidence[$field] -lt 1) {
@@ -244,8 +249,8 @@ function Assert-PublisherMetadata {
             if ($resultEvidence.evidenceUrl -isnot [string] -or
                 ![Uri]::TryCreate($resultEvidence.evidenceUrl, [UriKind]::Absolute, [ref]$uri) -or
                 $uri.Scheme -cne 'https' -or $uri.Host -cne 'github.com' -or !$uri.IsDefaultPort -or
-                $uri.UserInfo -or $uri.Query -or $uri.Fragment) {
-                throw "$candidate $testId evidenceUrl must be an exact GitHub Actions job URL."
+                $uri.UserInfo -or $uri.Query) {
+                throw "$candidate $testId evidenceUrl must be an exact GitHub Actions job or step URL."
             }
             $pathPattern = '^/' + [regex]::Escape($metadata.repository) + '/actions/runs/' +
                 [regex]::Escape([string]$metadata.testRunId) + '/job/' +
@@ -253,6 +258,14 @@ function Assert-PublisherMetadata {
             if ($uri.AbsolutePath -cnotmatch $pathPattern) {
                 throw "$candidate $testId evidenceUrl does not identify its declared Test run and job."
             }
+            if ($resultEvidence.Contains('stepNumber')) {
+                $step = $resultEvidence.stepNumber
+                if (($step -isnot [int] -and $step -isnot [long]) -or $step -lt 1 -or
+                    $uri.Fragment -cne "#step:${step}:1") {
+                    throw "$candidate $testId evidenceUrl does not identify its declared step."
+                }
+            }
+            elseif ($uri.Fragment) { throw "$candidate $testId evidenceUrl has an undeclared step." }
         }
     }
     return $metadata
@@ -342,9 +355,11 @@ if ($SourceProvenanceUnavailable) {
     $lines.Add('')
 }
 $lines.Add('Each result is an individual Pester case outcome. No claim-level pass is inferred from its tests.')
+$lines.Add('Links open the producing test step when identified, otherwise the job; they do not pinpoint individual case lines. Unlinked outcomes lack attributable job evidence.')
 $lines.Add('')
 $lines.Add('C001/T001 demonstrates seeded incremental retrieval only; it does not demonstrate full hosting/push, a fresh clone, or publisher authentication.')
 $lines.Add('')
+$provenanceGroups = [ordered]@{}
 foreach ($claim in $claims | Sort-Object { $_.id } -CaseSensitive) {
     $claimText = ConvertTo-MarkdownText $claim.claim
     $lines.Add("## $(ConvertTo-MarkdownText $claim.id): $claimText")
@@ -385,15 +400,27 @@ foreach ($claim in $claims | Sort-Object { $_.id } -CaseSensitive) {
             }
             $candidateEvidence = $metadata.candidates[$candidate]
             if (!$candidateEvidence.results.Contains($test.TestId)) {
-                "$resultText (unlinked)"
+                $resultText
                 continue
             }
             $evidence = $candidateEvidence.results[$test.TestId]
-            $provenance = "run $($metadata.testRunId), attempt $($evidence.attempt)"
-            "[$resultText](<$($evidence.evidenceUrl)>) ($provenance)"
+            $key = "$($evidence.jobId):$($evidence.attempt)"
+            if (!$provenanceGroups.Contains($key)) {
+                $provenanceGroups[$key] = $evidence
+            }
+            "[$resultText](<$($evidence.evidenceUrl)>)"
         }
         $behavior = ConvertTo-MarkdownText $test.Name
         $lines.Add("| $testLink | $behavior | $($resultCells -join ' | ') |")
+    }
+    $lines.Add('')
+}
+if ($provenanceGroups.Count) {
+    $lines.Add('## Result provenance')
+    $lines.Add('')
+    foreach ($evidence in $provenanceGroups.Values) {
+        $jobUrl = "https://github.com/$($metadata.repository)/actions/runs/$($metadata.testRunId)/job/$($evidence.jobId)"
+        $lines.Add("- [$(ConvertTo-MarkdownText $evidence.jobName)](<$jobUrl>) — run $($metadata.testRunId), attempt $($evidence.attempt)")
     }
     $lines.Add('')
 }

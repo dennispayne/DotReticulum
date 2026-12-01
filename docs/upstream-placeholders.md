@@ -39,7 +39,7 @@ rnpkg: upstream placeholder; initializes Reticulum and exits. No resolution/pack
 
 The native command preserves this shell behavior and the exact minimal example. An ordinary invocation initializes and disposes the native runtime, and unsupported operations are rejected.
 
-## Options and behaviour
+## Options and behavior
 
 Both commands accept `--config <path>` and counted `-v`/`--verbose` and `-q`/`--quiet` switches. An ordinary invocation opens a Reticulum runtime using the configured platform runtime and logging providers. Help, version and `rnpkg --exampleconfig` return without starting network interfaces. No identity lookup or package operation is authorized or performed.
 

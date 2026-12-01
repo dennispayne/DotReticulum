@@ -32,7 +32,7 @@ Every page targets RNS 1.5.7 at `a29bfb51c468945c96a1ee22cae0114e993e2391`. Stat
 - [RNode interfaces](rnode-interfaces.md): LoRa radios over serial, TCP or Windows BLE, including multi-radio RNode devices.
 - [I2P interface](i2p-interface.md): Reticulum streams through an operator-provided I2P router's SAM API.
 - [Weave serial interface](weave-interface.md): Weave WDCL devices and their endpoint children.
-- [Interface platforms and local sharing](interface-platforms.md): per-platform bearer scope, local shared instances and the Android boundary.
+- [Interface platforms and local sharing](interface-platforms.md): per-platform bearer scope and local shared instances.
 - [Packet PHY measurements](packet-phy.md): receive-side radio measurements attached to packets at ingress.
 
 ## Building networks
@@ -50,8 +50,7 @@ Every page targets RNS 1.5.7 at `a29bfb51c468945c96a1ee22cae0114e993e2391`. Stat
 ## Compatibility
 
 - [Testing](testing.md): suite purposes, local commands and how to interpret CI evidence.
-- [Compatibility contracts](compatibility-contracts.md): the status and evidence for each upstream contract, and how compatibility is tested.
-- [Mixed Python/.NET mesh](compatibility-mesh.md): the opt-in mixed mesh test, its topology and its recovery observations.
+- [Claims](Claims.md): the upstream claims and individual compatibility test outcomes.
 
 ## Project records
 

@@ -12,7 +12,7 @@ The Applications project publishes one self-contained NativeAOT executable, `Dot
 
 The package also contains the repository's exact `LICENSE` file and an integrity manifest.
 
-`rnir` and `rnpkg` keep their documented upstream-placeholder behavior. Telemetry is no longer part of this repository; see [DotReticulum.Ecosystem](https://github.com/dennispayne/DotReticulum.Ecosystem).
+`rnir` and `rnpkg` keep their documented upstream-placeholder behavior.
 
 ## Supported platforms
 

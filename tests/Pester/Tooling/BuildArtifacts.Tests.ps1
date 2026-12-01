@@ -579,3 +579,137 @@ Describe 'Installer fixture' {
         $result.Error | Should -Match '(?s)disposable.*GitHub-hosted runner'
     }
 }
+
+Describe 'Release NuGet publication' -Tag Tooling {
+    BeforeAll {
+        $workflow = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\..\..\.github\workflows\release.yml') -Raw
+        $packJob = [regex]::Match($workflow, '(?ms)^  nuget-pack:\r?\n.*?(?=^  publish:)').Value
+        $nugetJob = [regex]::Match($workflow, '(?ms)^  publish-nuget:\r?\n.*?(?=^  publish-github-packages:)').Value
+        $githubJob = [regex]::Match($workflow, '(?ms)^  publish-github-packages:\r?\n.*\z').Value
+        $packageProps = [xml](Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\..\..\src\Directory.Build.props') -Raw)
+        $match = [regex]::Match($githubJob, '(?m)^        run: \|\r?\n(?<body>(?:^ {10}.*\r?\n)+)')
+        if (!$match.Success) { throw 'GitHub Packages push step was not found.' }
+        $githubPush = [scriptblock]::Create([regex]::Replace($match.Groups['body'].Value, '(?m)^ {10}', ''))
+        $script:realDotnet = (Get-Command dotnet -CommandType Application | Select-Object -First 1).Source
+        function dotnet { throw 'Unexpected unmocked dotnet invocation.' }
+    }
+
+    BeforeEach {
+        $savedToken = $env:GITHUB_PACKAGES_TOKEN
+        $savedRepository = $env:GITHUB_REPOSITORY
+        $savedOwner = $env:GITHUB_REPOSITORY_OWNER
+        $env:GITHUB_PACKAGES_TOKEN = 'test-token'
+        $env:GITHUB_REPOSITORY = 'dennispayne/DotReticulum'
+        $env:GITHUB_REPOSITORY_OWNER = 'dennispayne'
+        $script:pushes = @()
+        $script:sourceCalls = @()
+        $script:sourceConfig = $null
+        $script:workspace = Join-Path (Join-Path $PSScriptRoot '..\..\..\artifacts') "nuget-publication-test-$([guid]::NewGuid().ToString('N'))"
+        $null = New-Item -ItemType Directory -Path (Join-Path $script:workspace 'nuget') -Force
+        Push-Location $script:workspace
+        Mock Get-ChildItem {
+            @([pscustomobject]@{ FullName = 'nuget/DotReticulum.Core.1.5.7.42.nupkg'; Name = 'DotReticulum.Core.1.5.7.42.nupkg' },
+              [pscustomobject]@{ FullName = 'nuget/DotReticulum.Crypto.1.5.7.42.nupkg'; Name = 'DotReticulum.Crypto.1.5.7.42.nupkg' })
+        }
+        Mock dotnet {
+            if ($args[1] -eq 'add') {
+                $script:sourceCalls += ,@($args)
+                & $script:realDotnet @args
+            } else {
+                $script:pushes += ,@($args)
+                $configPath = $args[[array]::IndexOf($args, '--configfile') + 1]
+                $script:sourceConfig = [xml][IO.File]::ReadAllText($configPath)
+                Write-Output 'Successful output containing test-token'
+                $global:LASTEXITCODE = 0
+            }
+        }
+    }
+
+    AfterEach {
+        $env:GITHUB_PACKAGES_TOKEN = $savedToken
+        $env:GITHUB_REPOSITORY = $savedRepository
+        $env:GITHUB_REPOSITORY_OWNER = $savedOwner
+        Pop-Location
+        Remove-Item -LiteralPath $script:workspace -Recurse -Force
+    }
+
+    It 'keeps both feeds tag-only, independent, and scoped to their required permissions' {
+        foreach ($job in $nugetJob, $githubJob) {
+            $job | Should -Match "needs: publish"
+            $job | Should -Match "if: github.ref_type == 'tag'"
+            $job | Should -Match 'name: nuget-packages'
+        }
+        $nugetJob | Should -Match 'id-token: write'
+        $nugetJob | Should -Not -Match 'packages: write'
+        $nugetJob | Should -Match 'https://api.nuget.org/v3/index.json --skip-duplicate'
+        $packJob | Should -Match "Tag .* does not match package version"
+        $packJob | Should -Match "'Crypto', 'Core', 'Transport', 'Interfaces', 'Applications'"
+        $packageProps.Project.PropertyGroup.RepositoryUrl | Should -BeExactly 'https://github.com/dennispayne/DotReticulum'
+        $githubJob | Should -Match 'packages: write'
+        $githubJob | Should -Not -Match '(id-token|contents): write'
+        $githubJob | Should -Match 'GITHUB_PACKAGES_TOKEN: \$\{\{ github.token \}\}'
+    }
+
+    It 'pushes each downloaded package to the owner feed without symbols or token output' {
+        $output = @(& $githubPush)
+        $output | Should -BeNullOrEmpty
+        $script:sourceCalls.Count | Should -Be 1
+        $sourceCall = $script:sourceCalls[0]
+        $sourceCall | Should -Contain 'https://nuget.pkg.github.com/dennispayne/index.json'
+        $sourceCall | Should -Contain '--store-password-in-clear-text'
+        $sourceCall | Should -Contain 'test-token'
+        $configPath = $sourceCall[[array]::IndexOf($sourceCall, '--configfile') + 1]
+        $script:sourceConfig.configuration.packageSources.add.value | Should -BeExactly 'https://nuget.pkg.github.com/dennispayne/index.json'
+        $script:sourceConfig.configuration.packageSourceCredentials.github.add |
+            Where-Object { $_.key -eq 'Username' } |
+            ForEach-Object value | Should -BeExactly 'dennispayne'
+        $script:sourceConfig.configuration.packageSourceCredentials.github.add |
+            Where-Object { $_.key -eq 'ClearTextPassword' } |
+            ForEach-Object value | Should -BeExactly 'test-token'
+        $script:pushes.Count | Should -Be 2
+        foreach ($push in $script:pushes) {
+            $push | Should -Contain '--skip-duplicate'
+            $push | Should -Contain '--no-symbols'
+            $push | Should -Contain 'github'
+            $push | Should -Contain $configPath
+            $push | Should -Contain 'test-token'
+        }
+        [IO.File]::Exists($configPath) | Should -BeFalse
+        $script:pushes[0] | Should -Contain 'nuget/DotReticulum.Core.1.5.7.42.nupkg'
+        $script:pushes[1] | Should -Contain 'nuget/DotReticulum.Crypto.1.5.7.42.nupkg'
+    }
+
+    It 'rejects a missing token, mismatched namespace, and empty packages' {
+        $env:GITHUB_PACKAGES_TOKEN = ''
+        { & $githubPush } | Should -Throw '*token is unavailable*'
+        $env:GITHUB_PACKAGES_TOKEN = 'test-token'
+        $env:GITHUB_REPOSITORY_OWNER = 'other'
+        { & $githubPush } | Should -Throw '*must match the package RepositoryUrl*'
+        $env:GITHUB_REPOSITORY_OWNER = 'dennispayne'
+        Mock Get-ChildItem { @() }
+        { & $githubPush } | Should -Throw '*No NuGet packages*'
+        Should -Invoke dotnet -Times 0
+    }
+
+    It 'removes the owned config and stops on a failed <Stage> without exposing the token' -ForEach @(
+        @{ Stage = 'source configuration'; FailCommand = 'add'; Error = 'source configuration failed' }
+        @{ Stage = 'push'; FailCommand = 'push'; Error = 'GitHub Packages push failed' }
+    ) {
+        Mock dotnet {
+            $script:failedConfig = $args[[array]::IndexOf($args, '--configfile') + 1]
+            if ($args[1] -eq $FailCommand) {
+                Write-Output 'HTTP 403 denied for test-token'
+                Write-Error 'Registry detail: test-token invalid' -ErrorAction Continue
+                $global:LASTEXITCODE = 1
+            }
+            else { & $script:realDotnet @args }
+        }
+        $message = try { & $githubPush; '' } catch { $_.Exception.Message }
+        $message | Should -Match $Error
+        $message | Should -Not -Match 'test-token'
+        $message | Should -Match 'HTTP 403 denied for \[REDACTED\]'
+        $message | Should -Match 'Registry detail: \[REDACTED\] invalid'
+        [IO.File]::Exists($script:failedConfig) | Should -BeFalse
+        Should -Invoke dotnet -Times $(if ($FailCommand -eq 'add') { 1 } else { 2 }) -Exactly
+    }
+}

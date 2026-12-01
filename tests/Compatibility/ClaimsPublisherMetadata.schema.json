@@ -35,10 +35,11 @@
                     "jobId": { "type": "integer", "minimum": 1 },
                     "attempt": { "type": "integer", "minimum": 1 },
                     "jobName": { "type": "string", "minLength": 1 },
+                    "stepNumber": { "type": "integer", "minimum": 1 },
                     "evidenceUrl": {
                       "type": "string",
                       "format": "uri",
-                      "pattern": "^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/actions/runs/[1-9][0-9]*/job/[1-9][0-9]*/?$"
+                      "pattern": "^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/actions/runs/[1-9][0-9]*/job/[1-9][0-9]*/?(#step:[1-9][0-9]*:1)?$"
                     }
                   }
                 }

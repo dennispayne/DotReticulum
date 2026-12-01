@@ -8,7 +8,7 @@ Contracts target RNS 1.5.7 at `a29bfb51c468945c96a1ee22cae0114e993e2391`.
 
 Only transport-enabled owners restore saved paths, tunnels and the packet replay hash list, as upstream does (`Transport.py:340-355,404-485`).
 
-A leaf node still restores known identities and cached resource proofs, but it must learn fresh routes after startup. This also applies when existing transport storage is reopened with transport disabled. The point is to avoid treating an old route as evidence that an asynchronous bearer is already ready. It does not change offline-send behaviour or add implicit probe retries.
+A leaf node still restores known identities and cached resource proofs, but it must learn fresh routes after startup. This also applies when existing transport storage is reopened with transport disabled. The point is to avoid treating an old route as evidence that an asynchronous bearer is already ready. It does not change offline-send behavior or add implicit probe retries.
 
 The runtime never resurrects links. Tunnel paths are loaded **dormant**, without binding to an old accepted TCP peer. The live transport restores them only after a signed synthesis from the same remote transport and interface identity arrives on a current bearer. See [transport controls](transport-controls.md).
 
@@ -30,7 +30,7 @@ Detached snapshots preserve binary hashes and fractional timestamps. The legacy 
 
 Cleanup protects retained destinations and destinations with an existing path. Used entries without a path expire strictly after seven days times 1.25.
 
-The pinned reference has a surprising edge case here. Its `elif` also compares `now - 0` against that timeout for never-used entries, so at contemporary Unix times even a newly remembered, never-used entry without a path is removed. DotReticulum reproduces and independently records this behaviour rather than silently changing it to a six-minute guarantee.
+The pinned reference has a surprising edge case here. Its `elif` also compares `now - 0` against that timeout for never-used entries, so at contemporary Unix times even a newly remembered, never-used entry without a path is removed. DotReticulum reproduces and independently records this behavior rather than silently changing it to a six-minute guarantee.
 
 Capacity is a deliberate bounded .NET policy. Eviction never removes explicitly retained data. If every slot is retained, remembering a new destination fails explicitly.
 
@@ -133,7 +133,7 @@ Ownership rules:
 
 - The returned ring owns an independent clone of the signing identity. You still own the identity you passed in and may dispose it after opening.
 - Disposing the ring zeroes its private ratchets and its owned signer.
-- The opening cancellation token controls loading and the first save only. Cancelling it later does not disable rotation.
+- The opening cancellation token controls loading and the first save only. Canceling it later does not disable rotation.
 - Use one live ring writer per destination. The explicit snapshot save and load helpers do not coordinate independent owners or replace the automatic persistence binding.
 
 At the Core boundary, `DestinationRatchets.EnablePersistence(Action<DestinationRatchetSnapshot>, IDisposable? ownedLifetime = null)` binds a mandatory synchronous persistence callback exactly once. The initial save must succeed before the binding and lifetime ownership transfer. The callback receives a borrowed snapshot that is valid during the call, and the ring zeroes and disposes it on success or failure. Callbacks may inspect the ring but must not mutate or dispose it; reentrant mutation is rejected. Snapshot imports create independent **unbound** rings, not duplicate persistence owners.

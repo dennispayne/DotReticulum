@@ -27,7 +27,7 @@ You can send from several kinds of input:
 
 Files and streams are read one segment at a time. Preparing a segment is synchronous and bounded rather than an unjoined speculative worker. The cancellation token stays active for the whole logical transfer.
 
-`SendResourceAsync` first copies forward-only input to a size-bounded, owned disk proxy and only then advertises the resource. Preparation errors fault the returned task before advertisement. Your stream must honour cancellation for asynchronous reads; the library cannot make an arbitrary blocking stream cancellation-aware.
+`SendResourceAsync` first copies forward-only input to a size-bounded, owned disk proxy and only then advertises the resource. Preparation errors fault the returned task before advertisement. Your stream must honor cancellation for asynchronous reads; the library cannot make an arbitrary blocking stream cancellation-aware.
 
 Ownership is transferred exactly once between the public method, the proxy and the resource. Owned inputs are also disposed when validation, property access, queue admission or initial preparation fails. Once you have handed over an owned stream, do not dispose it again after a helper exception.
 
@@ -160,7 +160,7 @@ These are intentional hardening differences:
 * There is no resume across links or restarts, matching the reference.
 * The operating system can refuse to delete a spool file.
 * Custom blocking streams cannot be made cancellation-aware by the library.
-* Physical-radio behaviour, arbitrary filesystems and platform-wide parity are not established. See [TODO.md](../TODO.md) for missing and unverified capabilities.
+* Physical-radio behavior, arbitrary filesystems and platform-wide parity are not established. See [TODO.md](../TODO.md) for missing and unverified capabilities.
 
 ## Verification
 

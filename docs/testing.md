@@ -72,17 +72,17 @@ Python baseline and reference-dependent Integration cases. The upstream
 baseline runs its own Git helper. This is a seeded incremental fetch, not a
 full clone or publisher authentication. Failed retrieval stays a failed T001;
 cases that cannot run remain not run or unavailable. T001 does not establish
-all of C001's broader Git hosting and interaction claim, including push.
+the broader Git hosting and interaction claim, including push.
 
-The [claims snapshot](Claims.md) shows the latest trusted main Test run,
-including failed and unavailable outcomes, with links to individual tests and
-their evidence. It identifies the tested commit, which may precede main.
+The [claims snapshot](Claims.md) shows the published Test run, including failed
+and unavailable outcomes, with links to individual tests and their evidence.
+It identifies the tested commit, which may precede main.
 
 The Test workflow provides per-test Compatibility and platform Unit/Integration
 summaries and retains detailed reports as artifacts. Missing or skipped
 evidence is not a pass. Results are tied to the tested commit, platform,
-reference revision and actual topology. See [Compatibility contracts](compatibility-contracts.md)
-for claim bounds and the reference-retrieval details.
+reference revision and actual topology. The snapshot describes the claim bounds;
+[TODO.md](../TODO.md) is the active checklist for remaining work.
 
 Automatic Test run names include the triggering Build run ID, so reporting can
 verify that the actual producer was a trusted main-branch Build rather than

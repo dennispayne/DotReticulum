@@ -70,7 +70,7 @@ Child ownership and cancellation are explicit. Windows children run in a kill-on
 
 When an initiator session completes normally, disposal waits for the open link's close packet to be written before disposing the node that owns it. `Link.TeardownAsync` provides this local bearer-write completion; it is not a remote acknowledgement. Cancellation, manager shutdown and write failures settle the wait explicitly, and the session bounds it to five seconds rather than sleeping or assuming that an enqueued packet was sent.
 
-## Terminal behaviour
+## Terminal behavior
 
 The native terminal backends use ConPTY on Windows, and `posix_spawn` with a PTY, process groups and window ioctls on Linux and macOS.
 

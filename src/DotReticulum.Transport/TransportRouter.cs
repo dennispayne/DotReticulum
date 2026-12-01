@@ -163,7 +163,7 @@ public sealed class LocalDestination(Identity identity, Destination destination,
 /// <summary>
 /// The routing half of upstream <c>Transport</c>: packet filtering/deduplication, path requests and responses (including cached-announce replay
 /// and discovery requests), announce rebroadcast with HEADER_2 transport rewriting (via <see cref="AnnounceEngine"/>), forwarding of packets that
-/// name this node as next hop, the reverse table that carries proofs back, outbound path selection and expiry. Link-table behaviour is not part of
+/// name this node as next hop, the reverse table that carries proofs back, outbound path selection and expiry. Link-table behavior is not part of
 /// the link table (link requests forwarded as transport, link proofs validated and relayed, link-addressed packets relayed) and delivery of link
 /// traffic to the <see cref="LinkManager"/> (<see cref="Links"/>).
 /// </summary>

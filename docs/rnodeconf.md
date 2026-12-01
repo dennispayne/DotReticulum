@@ -144,7 +144,7 @@ Secrets and files:
 
 - Credentials are not echoed in setting diagnostics, and PSKs stay masked unless explicitly revealed. Secrets given on the command line, and text output you request, may still be visible to process inspection.
 - Key and backup files are owner-only on Unix. On Windows they inherit the directory's ACLs, so protect that directory.
-- Backups and extracted targets are never overwritten. Failed or cancelled writes remove only the files that operation created.
+- Backups and extracted targets are never overwritten. Failed or canceled writes remove only the files that operation created.
 
 What the checks do and do not prove:
 
@@ -156,7 +156,7 @@ What the checks do and do not prove:
 
 ## Platform notes
 
-Serial discovery has Windows USB/FTDIBUS, Linux sysfs and macOS IOKit implementations. Changed-port recovery and device workflows are not verified on every OS. Windows x64 and Linux x64 are the exercised application platforms; macOS ARM64 build and managed-suite execution is not device acceptance. Android, desktop RNode BLE and RNode BLE providers are not implemented or verified. Other platforms are outside the current roadmap and remain unverified. See [remaining capabilities](../TODO.md).
+Serial discovery has Windows USB/FTDIBUS, Linux sysfs and macOS IOKit implementations. Changed-port recovery and device workflows are not verified on every OS. Windows x64 and Linux x64 are the exercised application platforms; macOS ARM64 build and managed-suite execution is not device acceptance. RNode BLE providers are not implemented or verified on every desktop platform. Other platforms are outside the current roadmap and remain unverified. See [remaining capabilities](../TODO.md).
 
 ## Differences from upstream
 

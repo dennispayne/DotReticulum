@@ -11,7 +11,7 @@ Method (nothing is computed by DotReticulum):
   * decode: TCPClientInterface.read_loop() (the standard, non-KISS branch) is executed against a fake socket that
     replays the chunks in each case; every frame it hands to process_incoming() is recorded. HW_MTU is set to 500 so
     upstream's frame-length gate matches DotReticulum's MTU bound (real TCP interfaces use 262144).
-The C# tests treat upstream's output as the oracle, except where DotReticulum intentionally hardens behaviour
+The C# tests treat upstream's output as the oracle, except where DotReticulum intentionally hardens behavior
 (it additionally drops frames with invalid escapes and frames that are not parseable Reticulum packets); those cases are
 flagged in the fixture via `upstream_passes_invalid_escape`/comments and asserted explicitly in the tests.
 """

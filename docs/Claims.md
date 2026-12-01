@@ -9,6 +9,7 @@ Test run: [`46556100161`](<https://github.com/dennispayne/DotReticulum/actions/r
 <!-- claims-publisher run=46556100161 attempt=1 commit=8a1534dee087f60ee25d686e0d0d833c18703fbe -->
 
 Each result is an individual Pester case outcome. No claim-level pass is inferred from its tests.
+Links open the producing test step when identified, otherwise the job; they do not pinpoint individual case lines. Unlinked outcomes lack attributable job evidence.
 
 C001/T001 demonstrates seeded incremental retrieval only; it does not demonstrate full hosting/push, a fresh clone, or publisher authentication.
 
@@ -18,7 +19,7 @@ Citation: [docs/source/git.rst:33](<https://reticulum.network/manual/git.html#th
 
 | Test | Behavior | Upstream | Linux | macOS | Windows |
 | --- | --- | --- | --- | --- | --- |
-| [T001](<https://github.com/dennispayne/DotReticulum/blob/8a1534dee087f60ee25d686e0d0d833c18703fbe/tests/Compatibility/Claims/GitRetrieval.Tests.ps1#L10>) | Git over Reticulum reference retrieval &gt; retrieves initially missing pinned objects using the candidate rngit | Unavailable | [Failed](<https://github.com/dennispayne/DotReticulum/actions/runs/46556100161/job/142331556394>) (run 46556100161, attempt 1) | [Passed](<https://github.com/dennispayne/DotReticulum/actions/runs/46556100161/job/142331556217>) (run 46556100161, attempt 1) | [Passed](<https://github.com/dennispayne/DotReticulum/actions/runs/46556100161/job/142331556218>) (run 46556100161, attempt 1) |
+| [T001](<https://github.com/dennispayne/DotReticulum/blob/8a1534dee087f60ee25d686e0d0d833c18703fbe/tests/Compatibility/Claims/GitRetrieval.Tests.ps1#L10>) | Git over Reticulum reference retrieval &gt; retrieves initially missing pinned objects using the candidate rngit | Unavailable | [Failed](<https://github.com/dennispayne/DotReticulum/actions/runs/46556100161/job/142331556394#step:5:1>) | [Passed](<https://github.com/dennispayne/DotReticulum/actions/runs/46556100161/job/142331556217#step:5:1>) | [Passed](<https://github.com/dennispayne/DotReticulum/actions/runs/46556100161/job/142331556218#step:5:1>) |
 
 ## C002: Coordination\-less globally unique addressing and identification
 
@@ -172,5 +173,11 @@ Citation: [docs/source/using.rst:381](<https://reticulum.network/manual/using.ht
 | Test | Behavior | Upstream | Linux | macOS | Windows |
 | --- | --- | --- | --- | --- | --- |
 | [T054](<https://github.com/dennispayne/DotReticulum/blob/8a1534dee087f60ee25d686e0d0d833c18703fbe/tests/Compatibility/Claims/Requests.Tests.ps1#L66>) | Authenticated management requests to a fixed upstream transport &gt; denies a management query from an identity not authorized by the upstream transport | Unavailable | Not run | Not run | Not run |
+
+## Result provenance
+
+- [Reference retrieval \(linux\-x64\)](<https://github.com/dennispayne/DotReticulum/actions/runs/46556100161/job/142331556394>) — run 46556100161, attempt 1
+- [Reference retrieval \(osx\-arm64\)](<https://github.com/dennispayne/DotReticulum/actions/runs/46556100161/job/142331556217>) — run 46556100161, attempt 1
+- [Reference retrieval \(win\-x64\)](<https://github.com/dennispayne/DotReticulum/actions/runs/46556100161/job/142331556218>) — run 46556100161, attempt 1
 
 

@@ -80,7 +80,7 @@ Callbacks do not start a new task or thread per packet. Exceptions are logged wi
 
 Internal stream readers take precedence over public handlers. Unlike upstream's single registration-ordered callback list, an optional handler cannot consume or delay stream data. Registration order and first-true short-circuiting still apply to messages that no stream reader claims.
 
-`Channel.HandlerCompletion` and `RawChannelReader.ReadyCallbacksCompletion` expose the current owned callback work. A synchronous callback that is already running cannot be forcibly cancelled and must return by itself. Shutdown and disposal release protocol waiters and pending work without waiting for it. Keep callbacks short, and never block on their own completion task.
+`Channel.HandlerCompletion` and `RawChannelReader.ReadyCallbacksCompletion` expose the current owned callback work. A synchronous callback that is already running cannot be forcibly canceled and must return by itself. Shutdown and disposal release protocol waiters and pending work without waiting for it. Keep callbacks short, and never block on their own completion task.
 
 ## Using a buffer
 
@@ -108,7 +108,7 @@ Reads wait until data arrives, or until EOF, cancellation, disposal or link clos
 * Link closure drains already buffered bytes before returning EOF. A sender's EOF is terminal.
 * Disposal throws `ObjectDisposedException` and clears storage.
 * Zero-length reads return zero without consuming data.
-* Cancelling a pending read leaves no orphaned wait on channel closure.
+* Canceling a pending read leaves no orphaned wait on channel closure.
 
 The reader uses one lazily allocated circular buffer, so reads do not copy or reallocate the remaining data. Its unread-byte capacity defaults to 1 MiB. When it is exhausted the reader raises `IOException`, releases its storage and closes the whole link.
 
@@ -121,7 +121,7 @@ That is the only honest option. The protocol has no message for crediting applic
 Normal EOF drains buffered data first. Writes and close are serialized on each writer:
 
 * A write already accepted finishes before EOF. New writes after close has started fail as disposed.
-* Concurrent close calls share one operation. A cancelled or failed close can be retried without sending a duplicate EOF.
+* Concurrent close calls share one operation. A canceled or failed close can be retried without sending a duplicate EOF.
 * Close has a monotonic 15-second deadline and reports a timeout instead of silently omitting EOF.
 * Normal link shutdown ends close without attempting a post-close EOF.
 
@@ -178,9 +178,9 @@ All sources are from RNS 1.5.7 at `a29bfb51c468945c96a1ee22cae0114e993e2391`.
 Independent fixtures come from two generators in `tests\DotReticulum.Transport.Tests`. Both call `tests\Interop\reference_environment.py` before importing the reference. Older fixtures keep their original provenance.
 
 * `GenerateParity5ChannelVectors.py` covers envelopes, windows and ordering. Its window and order fixture uses a synthetic outlet, so it does not establish retry encryption. It also executes the declared-length tolerance.
-* `GenerateParity5ChannelRetryCryptoVectors.py` executes the real reference Channel, outlet, Packet, Link, Token and Transport retry path. It captures outbound packets over a synthetic established link, so it is not a handshake or live-node claim. `ChannelRetryCryptoTests.ActualReferencePacketResendChangesCiphertextAndHashButPreservesEnvelopeAndSequence` validates the capture, and the .NET link retry test checks the matching receipt and proof behaviour.
+* `GenerateParity5ChannelRetryCryptoVectors.py` executes the real reference Channel, outlet, Packet, Link, Token and Transport retry path. It captures outbound packets over a synthetic established link, so it is not a handshake or live-node claim. `ChannelRetryCryptoTests.ActualReferencePacketResendChangesCiphertextAndHashButPreservesEnvelopeAndSequence` validates the capture, and the .NET link retry test checks the matching receipt and proof behavior.
 
-The xUnit coverage is in `tests\DotReticulum.Transport.Tests\Channels\ChannelProtocolTests.cs`, `ChannelBufferTests.cs`, `ChannelRetryCryptoTests.cs`, `ChannelTests.cs`, `ChannelResilienceTests.cs` and `LifecycleTests.cs`. It covers envelope encoding, sequence wrap, ordering, RTT and retry behaviour, stream limits, EOF, callbacks and shutdown.
+The xUnit coverage is in `tests\DotReticulum.Transport.Tests\Channels\ChannelProtocolTests.cs`, `ChannelBufferTests.cs`, `ChannelRetryCryptoTests.cs`, `ChannelTests.cs`, `ChannelResilienceTests.cs` and `LifecycleTests.cs`. It covers envelope encoding, sequence wrap, ordering, RTT and retry behavior, stream limits, EOF, callbacks and shutdown.
 
 ### Live interoperability
 

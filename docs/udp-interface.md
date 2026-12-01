@@ -45,7 +45,7 @@ If your goal is simply to reach all peers in your local Ethernet or WiFi broadca
 
 The interface can receive, forward or do both. Receiving needs an address (or `device`) and a port. Forwarding needs a destination address (or `device`) and a port. At least one complete direction is required, and an enabled interface with neither fails to load. The default address family is IPv4. Hardware MTU is 1064 bytes.
 
-## Behaviour
+## Behavior
 
 A receive socket is bound only when reception is configured. Forwarding sends each packet as one datagram to the configured endpoint. Hostnames are resolved using the configured address family, and a literal address of another family is rejected. Datagrams larger than the hardware MTU plus the bounded IFAC allowance are discarded. Sends are serialized and cancellation-aware.
 
@@ -64,11 +64,11 @@ The native `UdpPacketInterfaceOptions` API configures receive and forwarding sep
 
 ## Platform notes
 
-The implementation uses .NET sockets and network-interface enumeration. Windows x64 and Linux x64 are exercised. Loopback and simulator tests do not establish broadcast delivery on a physical LAN, IPv6 multicast behaviour or platform-specific interface routing.
+The implementation uses .NET sockets and network-interface enumeration. Windows x64 and Linux x64 are exercised. Loopback and simulator tests do not establish broadcast delivery on a physical LAN, IPv6 multicast behavior or platform-specific interface routing.
 
 ## Verification
 
-- `UdpTests` covers receive-only, forward-only and combined configuration, port precedence, resolution, malformed and oversized datagrams, and lifecycle behaviour.
+- `UdpTests` covers receive-only, forward-only and combined configuration, port precedence, resolution, malformed and oversized datagrams, and lifecycle behavior.
 - `GenerateParity6UdpVectors.py` executes the pinned RNS 1.5.7 constructor at `a29bfb51c468945c96a1ee22cae0114e993e2391` with ephemeral loopback listeners.
 
 These tests are software evidence, not physical-network interoperability.

@@ -155,10 +155,65 @@ Describe 'Compatibility claims Markdown renderer' {
         $document = Invoke-ClaimsDocumentFixture $fixture
         $document | Should -Match ([regex]::Escape('**Uncovered:** no Compatibility test is currently mapped to this claim.'))
         $linuxJob = $fixture.Publisher.candidates.Linux.results[$claimTests[0].TestId]
-        $failedLink = "[Failed](<$($linuxJob.evidenceUrl)>) (run 123456, attempt 1)"
+        $failedLink = "[Failed](<$($linuxJob.evidenceUrl)>)"
         $document | Should -Match ([regex]::Escape($failedLink))
         $document | Should -Match ([regex]::Escape("| Unavailable | $failedLink | Unavailable | Unavailable |"))
         $document | Should -Not -Match '(?i)\*\*claim status:\*\*\s*passed'
+    }
+
+    It 'renders step links without row provenance and rejects a forged step fragment' {
+        $fixture = New-ClaimsDocumentFixture (Join-Path $TestDrive 'step-link')
+        $id = $claimTests[0].TestId
+        $evidence = $fixture.Publisher.candidates.Linux.results[$id]
+        $evidence.stepNumber = 5
+        $evidence.evidenceUrl += '#step:5:1'
+        ConvertTo-Json -InputObject $fixture.Publisher -Depth 8 | Set-Content -LiteralPath $fixture.Metadata -Encoding utf8
+        $document = Invoke-ClaimsDocumentFixture $fixture
+        $document | Should -Match ([regex]::Escape("[Passed](<$($evidence.evidenceUrl)>) |"))
+        $document | Should -Match 'attempt 1'
+        $document | Should -Not -Match '\]\(<[^>]+>\) \(run '
+        $evidence.evidenceUrl = $evidence.evidenceUrl.Replace('#step:5:1', '#step:6:1')
+        ConvertTo-Json -InputObject $fixture.Publisher -Depth 8 | Set-Content -LiteralPath $fixture.Metadata -Encoding utf8
+        { Invoke-ClaimsDocumentFixture $fixture } | Should -Throw '*does not identify its declared step*'
+    }
+
+    It 'groups provenance once per producing job and attempt without listing individual cases' {
+        $fixture = New-ClaimsDocumentFixture (Join-Path $TestDrive 'grouped-jobs')
+        foreach ($row in $fixture.Rows) {
+            $evidence = $fixture.Publisher.candidates.Linux.results[$row.Id]
+            if ($row.Id -ceq 'T001') {
+                $evidence.jobId = 111
+                $evidence.attempt = 1
+            }
+            else {
+                $evidence.jobId = 222
+                $evidence.attempt = 2
+            }
+            $evidence.evidenceUrl = "https://github.com/$claimRepository/actions/runs/123456/job/$($evidence.jobId)"
+        }
+        ConvertTo-Json -InputObject $fixture.Publisher -Depth 8 | Set-Content -LiteralPath $fixture.Metadata -Encoding utf8
+        $first = Invoke-ClaimsDocumentFixture $fixture
+        $second = Invoke-ClaimsDocumentFixture $fixture
+        [string]$firstText = $first
+        [string]$secondText = $second
+        $firstText | Should -BeExactly $secondText
+        $provenance = ($firstText -split '## Result provenance', 2)[1]
+        $jobs = @($provenance -split "`n" | Where-Object { $_ -like '- *' })
+        $jobs.Count | Should -Be 2
+        $jobs[0] | Should -Match '/job/111>\) — run 123456, attempt 1$'
+        $jobs[1] | Should -Match '/job/222>\) — run 123456, attempt 2$'
+        $provenance | Should -Not -Match '\bT[0-9]{3,}\b'
+        $firstText | Should -Match ([regex]::Escape('[Passed](<https://github.com/dennispayne/DotReticulum/actions/runs/123456/job/222>)'))
+    }
+
+    It 'keeps a reported outcome without attributable evidence visible and unlinked' {
+        $fixture = New-ClaimsDocumentFixture (Join-Path $TestDrive 'no-job-evidence')
+        $id = $claimTests[0].TestId
+        $fixture.Publisher.candidates.Linux.results.Remove($id)
+        ConvertTo-Json -InputObject $fixture.Publisher -Depth 8 | Set-Content -LiteralPath $fixture.Metadata -Encoding utf8
+        $document = Invoke-ClaimsDocumentFixture $fixture
+        $document | Should -Match '\| Unavailable \| Passed \| Unavailable \| Unavailable \|'
+        $document | Should -Not -Match '\(unlinked\)'
     }
 
     It 'shows every candidate as unavailable when a failed or cancelled run has no candidate reports' {

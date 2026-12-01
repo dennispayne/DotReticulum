@@ -18,7 +18,7 @@ The Weave interface connects Reticulum to a Weave device over a serial port. Wea
 
 The section name becomes the interface name. There are no serial speed or flow-control settings, because the device always runs at 3,000,000 baud, 8N1, with no flow control. The default IFAC size is 16 bytes; IFAC is applied by the interface manager, not the serial framing layer. Hardware MTU is 1024 bytes.
 
-## Behaviour
+## Behavior
 
 The parent is a spawning, reconnecting interface. Each child represents one eight-byte endpoint ID. A send on the parent itself does nothing; it is not a broadcast. When an endpoint expires, only its child is removed. If the device is lost, all its children end, and a reconnect can publish new ones. Failures in observers are reported without stopping processing.
 
@@ -56,11 +56,11 @@ Use `WeavePacketInterface(portName, WeaveOptions)` or the owned stream-factory o
 
 ## Platform notes
 
-The interface uses the shared serial provider and owned streams. Software suites run on Windows x64 and Linux x64. No physical Weave device has been verified; physical-device testing is outside the current roadmap. The upstream Android USB implementation is not provided as a native Android adapter. Android USB permissions, Bluetooth, mobile packaging and untested platform drivers are not supported claims.
+The interface uses the shared serial provider and owned streams. Software suites run on Windows x64 and Linux x64. No physical Weave device has been verified; physical-device testing is outside the current roadmap. Bluetooth and untested platform drivers are not supported claims.
 
 ## Verification
 
-- `WeaveTests` exercises WDCL discovery, handshake, packet delivery, display, command and framing behaviour with owned streams and recording adapters.
+- `WeaveTests` exercises WDCL discovery, handshake, packet delivery, display, command and framing behavior with owned streams and recording adapters.
 - `GenerateParity6WeaveVectors.py` generates the pinned reference vectors without opening a serial device.
 
-These tests do not establish physical serial, Bluetooth, Android or live mixed-node interoperability.
+These tests do not establish physical serial, Bluetooth or live mixed-node interoperability.

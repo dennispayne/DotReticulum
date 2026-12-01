@@ -78,7 +78,7 @@ The helper supports SHA-1 repositories only. It rejects nonempty SHA-256 remote 
 
 ### Helper behavior
 
-The helper creates one .NET node and identified link for each invocation that needs remote refs, and tears them down when it exits, fails or is cancelled. Configuration is loaded only when needed.
+The helper creates one .NET node and identified link for each invocation that needs remote refs, and tears them down when it exits, fails or is canceled. Configuration is loaded only when needed.
 
 Stdout carries only Git protocol messages. Progress and diagnostics go to stderr. Input and output use UTF-8 without a BOM, regardless of the Windows console code page. Cancellation and timeouts are reported as failures, never as empty successful responses. Input lines and queued refs are bounded.
 
@@ -288,7 +288,7 @@ Management commands also accept `--timeout <seconds>` as an overall deadline (de
 
 The node periodically synchronizes mirrors whose configured interval has elapsed. Mirror synchronization restores the source's default HEAD, while fork synchronization keeps the fork's HEAD.
 
-RNS sources are fetched with this .NET implementation. HTTP, HTTPS and SSH sources are only permitted when the node operator starts the node with `--allow-external`; no other source schemes are implicitly authorized. If initialization fails or is cancelled, its owned temporary directory is removed. This does not promise rollback of every imported object or of an interrupted multi-step release draft.
+RNS sources are fetched with this .NET implementation. HTTP, HTTPS and SSH sources are only permitted when the node operator starts the node with `--allow-external`; no other source schemes are implicitly authorized. If initialization fails or is canceled, its owned temporary directory is removed. This does not promise rollback of every imported object or of an interrupted multi-step release draft.
 
 ## Permissions
 

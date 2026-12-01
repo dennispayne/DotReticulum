@@ -235,7 +235,7 @@ public class TcpPacketInterfaceTests
             }
             catch (IOException)
             {
-                // A reset surfaces as an I/O fault, which is the documented behaviour.
+                // A reset surfaces as an I/O fault, which is the documented behavior.
             }
         }
         finally

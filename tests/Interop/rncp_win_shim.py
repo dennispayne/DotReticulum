@@ -2,7 +2,7 @@
 
 Upstream rncp saves a received file with shutil.move() while the Resource still holds the source file open; Windows refuses
 that (WinError 32), so upstream rncp cannot receive files on Windows. This shim replaces shutil.move with a copy, which leaves the
-wire behaviour untouched. Usage: python rncp_win_shim.py <module name, e.g. rncp> [utility arguments]
+wire behavior untouched. Usage: python rncp_win_shim.py <module name, e.g. rncp> [utility arguments]
 """
 import runpy
 import shutil

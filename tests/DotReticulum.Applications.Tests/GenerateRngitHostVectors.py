@@ -1,6 +1,6 @@
 """Thin adapter executing pinned rngit config/statistics methods, without a network.
 
-An uninitialised node supplies only the constructor's state; repository discovery
+An uninitialized node supplies only the constructor's state; repository discovery
 is a no-op callback (no Git repositories are scanned). Statistics _get_day is
 injected with a fixed date; worker threads are joined before observations. Config,
 recording and persistence methods are unmodified. These vectors do not establish

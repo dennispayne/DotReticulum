@@ -59,7 +59,7 @@ Options:
   -v, --verbose           Increase verbosity
 ```
 
-### Behaviour
+### Behavior
 
 Remote queries go to the `rnstransport.remote.management` destination, whose `/status` request accepts `[link_stats, profiling]`. Local queries use the existing bounded management RPC.
 
@@ -140,7 +140,7 @@ Options:
   -v, --verbose            Increase verbosity
 ```
 
-### Behaviour
+### Behavior
 
 Local operations use the existing management operations. Remote table and rate queries use the authorized remote `/path` API with the pinned management request shape. Blackhole list, add and remove use the native blackhole store, and published lists are read with the native list request.
 
@@ -187,7 +187,7 @@ Options:
   -v, --verbose        Show next-hop information
 ```
 
-### Behaviour
+### Behavior
 
 `-t` applies both to path discovery and to each delivery receipt. The default path-discovery timeout is `max(12 seconds + first-hop timeout, medium-path timeout)`. `-v` can be repeated or combined to increase verbosity.
 

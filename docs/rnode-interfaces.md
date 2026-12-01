@@ -120,7 +120,7 @@ Radio enablement follows the pinned source:
 
 Enabled virtual ports must be unique and must be reported as present by the firmware. As in the source, `outgoing = no` is not a low-level send prohibition.
 
-## Behaviour
+## Behavior
 
 ### Framing
 
@@ -184,7 +184,7 @@ Incoming bytes go to a 64 KiB ring buffer by default (`RNodeOptions.Ble.ReceiveB
 
 ### Other platforms
 
-Linux and macOS BLE providers are not implemented and reject `ble://` before any serial fallback. Android BLE is a separate adapter that is not implemented.
+Linux and macOS BLE providers are not implemented and reject `ble://` before any serial fallback.
 
 The Windows provider is a bounded software implementation, **not physical BLE or RF acceptance**. The development host has no Bluetooth adapter, so device discovery, GATT notification and write delivery, pairing, driver-specific disconnect flags and physical reconnection have not been verified with a real device.
 
@@ -194,7 +194,7 @@ The Windows provider is a bounded software implementation, **not physical BLE or
 - Missing configuration echoes and invalid firmware fail startup rather than enabling an unvalidated radio.
 - Multi requires enabled virtual ports to be unique and supported by the firmware.
 - Response deadlines and cancellation are explicit.
-- Native desktop validation allows bandwidths up to 1.625 MHz. The pinned Android validator is narrower and is not implemented here.
+- Native desktop validation allows bandwidths up to 1.625 MHz.
 - Windows BLE uses cached paired-device discovery and a fixed 20-byte write payload, as described above.
 
 ## Platform notes
@@ -203,7 +203,7 @@ Serial and TCP device simulators run on Windows x64 and Linux x64.
 
 One authorized Windows RAK4631/SX1262 with firmware 1.86 passed managed receive-only startup, echoed live spreading-factor and coding-rate reconfiguration, acknowledged radio-off, and serial reopen. The published Windows native daemon also started and shut down cleanly twice with `outgoing=no`, and all 200 EEPROM bytes were unchanged. This is bounded device-control evidence only. It is not RF transmission, over-air reception, unplug and replug, or other boards, settings or platforms.
 
-Physical radio and BLE testing beyond that is outside the current roadmap and remains unverified. Android Bluetooth and BLE adapters and Android permission flows are not implemented, and the pinned Android implementation does not support Multi. See [interface platforms](interface-platforms.md) and [TODO](../TODO.md).
+Physical radio and BLE testing beyond that is outside the current roadmap and remains unverified. See [interface platforms](interface-platforms.md) and [TODO](../TODO.md).
 
 ## Verification
 

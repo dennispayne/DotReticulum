@@ -303,7 +303,7 @@ jobs:
           gh release create "$GITHUB_REF_NAME" release/*.zip release/*.msi release/*.pkg release/*.deb release/*.rpm release/SHA256SUMS.txt \
             --verify-tag --title "DotReticulum ${GITHUB_REF_NAME#v}" --generate-notes
   publish-nuget:
-    name: Publish NuGet packages
+    name: Publish packages to nuget.org
     needs: publish
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
@@ -341,3 +341,63 @@ jobs:
           for package in nuget/*.nupkg; do
             dotnet nuget push "$package" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
           done
+
+  publish-github-packages:
+    name: Publish packages to GitHub Packages
+    needs: publish
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      packages: write
+    steps:
+      - name: Download NuGet packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: nuget-packages
+          path: nuget
+
+      - name: Push packages to GitHub Packages
+        shell: pwsh
+        env:
+          GITHUB_PACKAGES_TOKEN: ${{ github.token }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:GITHUB_PACKAGES_TOKEN)) { throw 'GitHub Packages token is unavailable.' }
+          if ($env:GITHUB_REPOSITORY -ine 'dennispayne/DotReticulum' -or
+              $env:GITHUB_REPOSITORY_OWNER -ine 'dennispayne') {
+            throw 'The GitHub repository and package namespace must match the package RepositoryUrl.'
+          }
+          $packages = @(Get-ChildItem -LiteralPath nuget -Filter '*.nupkg' -File)
+          if ($packages.Count -eq 0) { throw 'No NuGet packages were downloaded.' }
+          $source = "https://nuget.pkg.github.com/$($env:GITHUB_REPOSITORY_OWNER)/index.json"
+          $config = Join-Path (Resolve-Path -LiteralPath nuget).Path ".github-packages-$([guid]::NewGuid().ToString('N')).config"
+          $owned = $false
+          try {
+            $options = [IO.FileStreamOptions]::new()
+            $options.Mode = [IO.FileMode]::CreateNew
+            $options.Access = [IO.FileAccess]::Write
+            if (!$IsWindows) { $options.UnixCreateMode = [IO.UnixFileMode]::UserRead -bor [IO.UnixFileMode]::UserWrite }
+            $stream = [IO.File]::Open($config, $options)
+            $owned = $true
+            try {
+              $writer = [IO.StreamWriter]::new($stream)
+              try { $writer.Write('<configuration><packageSources><clear /></packageSources></configuration>') }
+              finally { $writer.Dispose() }
+            } finally { $stream.Dispose() }
+            $output = @(dotnet nuget add source $source --name github --username $env:GITHUB_REPOSITORY_OWNER `
+              --password $env:GITHUB_PACKAGES_TOKEN --store-password-in-clear-text --configfile $config 2>&1)
+            if ($LASTEXITCODE -ne 0) {
+              $details = ($output | ForEach-Object { "$_".Replace($env:GITHUB_PACKAGES_TOKEN, '[REDACTED]') }) -join "`n"
+              throw "GitHub Packages source configuration failed.`n$details"
+            }
+            foreach ($package in $packages) {
+              $output = @(dotnet nuget push $package.FullName --api-key $env:GITHUB_PACKAGES_TOKEN --source github `
+                --configfile $config --skip-duplicate --no-symbols 2>&1)
+              if ($LASTEXITCODE -ne 0) {
+                $details = ($output | ForEach-Object { "$_".Replace($env:GITHUB_PACKAGES_TOKEN, '[REDACTED]') }) -join "`n"
+                throw "GitHub Packages push failed for $($package.Name).`n$details"
+              }
+            }
+          } finally {
+            if ($owned) { Remove-Item -LiteralPath $config -Force -ErrorAction Stop }
+          }

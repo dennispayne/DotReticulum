@@ -4,7 +4,7 @@ using DotReticulum.Core;
 namespace DotReticulum.Transport.Tests;
 
 // Upstream vectors: ../DotReticulum.Core.Tests/Fixtures/announce-vectors.json (EXECUTED upstream Reticulum
-// e40191b3d193b46b7f2d8a44424a594cd758839b, see GenerateAnnounceVectors.py there). Engine behaviour tests follow upstream
+// e40191b3d193b46b7f2d8a44424a594cd758839b, see GenerateAnnounceVectors.py there). Engine behavior tests follow upstream
 // Transport.inbound / Transport.jobs announce handling (RNS/Transport.py, same revision).
 public sealed class FakeTime(long unix) : TimeProvider
 {
@@ -316,7 +316,7 @@ public class AnnounceEngineTests
     }
 
     [Fact]
-    public void HearingANeighbourRebroadcast_CancelsOurPendingRetransmission()
+    public void HearingANeighborRebroadcast_CancelsOurPendingRetransmission()
     {
         var time = new FakeTime(T0);
         var transportId = new byte[16];
@@ -331,7 +331,7 @@ public class AnnounceEngineTests
         Assert.Equal(AnnounceOutcome.Duplicate, engine.Process(Header2Copy(announce, transportId, hops: 1 + 1), null).Outcome);
         Assert.Equal(0, engine.PendingRebroadcasts);
 
-        // Two same-level neighbour rebroadcasts after our retry also complete processing.
+        // Two same-level neighbor rebroadcasts after our retry also complete processing.
         var engine2 = NewEngine(time, new AnnounceEngineOptions { TransportEnabled = true });
         engine2.Process(announce, null);
         time.Advance(1);

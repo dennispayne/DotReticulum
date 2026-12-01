@@ -144,7 +144,7 @@ Link request and proof MTU fields are signed and validated. Offers and confirmat
 
 `TransportRouter.SynthesizeTunnelAsync` sends a signed tunnel synthesis on exactly one attached bearer, using that bearer's stable 32-byte interface hash. The receiving router authenticates the transport public key, interface hash and fresh random value. The tunnel ID excludes the random value, so it stays stable across reconnects. The synthesis is a control packet, not an application destination callback, and it works without subscribers.
 
-When a peer disconnects, its tunnel keeps the announcement-backed paths while its active routes and links are released. When the peer reappears, it must authenticate as the same tunnel identity before those paths bind to the new connection. An existing shorter, unexpired route wins, and an older announce timebase cannot replace a newer one. Tunnels and their paths are culled after the source-defined eight-hour windows. See [runtime state](runtime-state.md) for the persistence schema and dormant restart behaviour.
+When a peer disconnects, its tunnel keeps the announcement-backed paths while its active routes and links are released. When the peer reappears, it must authenticate as the same tunnel identity before those paths bind to the new connection. An existing shorter, unexpired route wins, and an older announce timebase cannot replace a newer one. Tunnels and their paths are culled after the source-defined eight-hour windows. See [runtime state](runtime-state.md) for the persistence schema and dormant restart behavior.
 
 The reference's restoration check has a deliberate edge case. When an existing route has expired, the hop and timebase branch does not separately test the saved tunnel path's expiry. With no existing route, saved expiry is required. The native state machine preserves this distinction, and restart loading still rejects expired persisted paths.
 
@@ -168,6 +168,6 @@ Bitrate, airtime and MTU values are configuration and scheduling estimates, not 
 
 ## Verification
 
-Routing, queue, receipt, MTU and tunnel behaviour is covered by the Core and Transport test suites, including `TransportRouterTests.cs`, `RoutingTests.cs`, `ReceiptTests.cs`, `LinkMtuTests.cs` and `TunnelTests.cs`. Deterministic differential tests exercise both branches of the tunnel restoration edge case.
+Routing, queue, receipt, MTU and tunnel behavior is covered by the Core and Transport test suites, including `TransportRouterTests.cs`, `RoutingTests.cs`, `ReceiptTests.cs`, `LinkMtuTests.cs` and `TunnelTests.cs`. Deterministic differential tests exercise both branches of the tunnel restoration edge case.
 
-Flows between the actual pinned Python transport and a .NET transport exercise upgraded DATA, Channel and multipart resource traffic at **1,024** and **16,384** bytes, including selective Channel loss and recovery. These tests do not establish physical-radio behaviour or support for every bearer and platform; see [TODO.md](../TODO.md).
+Flows between the actual pinned Python transport and a .NET transport exercise upgraded DATA, Channel and multipart resource traffic at **1,024** and **16,384** bytes, including selective Channel loss and recovery. These tests do not establish physical-radio behavior or support for every bearer and platform; see [TODO.md](../TODO.md).

@@ -586,7 +586,7 @@ public sealed class PacketInterfaceManager : IAsyncDisposable
     public ValueTask SendToAsync(Packet packet, IPacketInterface target, CancellationToken cancellationToken = default) =>
         SendRawToAsync(packet?.ToArray() ?? throw new ArgumentNullException(nameof(packet)), target, cancellationToken);
 
-    /// <summary>As <see cref="SendToAsync"/> for already serialised wire bytes.</summary>
+    /// <summary>As <see cref="SendToAsync"/> for already serialized wire bytes.</summary>
     public async ValueTask SendRawToAsync(ReadOnlyMemory<byte> raw, IPacketInterface target, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(target);

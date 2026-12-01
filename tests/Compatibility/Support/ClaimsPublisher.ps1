@@ -383,12 +383,28 @@ function New-ClaimsResultEvidence {
         throw "$Candidate $($ReportRow.Id) result is not from its actual producing job."
     }
     $valid = Assert-ClaimsJobUrl -Job $Job -Repository $Repository -RunId $RunId
-    return [ordered]@{
+    $evidence = [ordered]@{
         jobId = $valid.JobId
         attempt = $valid.Attempt
         jobName = $valid.JobName
         evidenceUrl = $valid.EvidenceUrl
     }
+    $stepName = if ($Candidate -ceq 'Upstream') { 'Execute the same shared scenarios with upstream as the candidate' }
+        elseif ($ReportRow.Id -ceq 'T001') { 'Execute T001 with this native candidate' }
+        else { 'Run remaining shared scenarios' }
+    if ($Job.Contains('steps') -and $Job.steps -is [array]) {
+        $steps = @($Job.steps | Where-Object {
+            $_ -is [System.Collections.IDictionary] -and $_.Contains('name') -and $_.name -ceq $stepName
+        })
+        if ($steps.Count -eq 1 -and $steps[0] -is [System.Collections.IDictionary] -and
+            $steps[0].Contains('number') -and $steps[0].Contains('status') -and $steps[0].Contains('conclusion') -and
+            ($steps[0].number -is [int] -or $steps[0].number -is [long]) -and $steps[0].number -gt 0 -and
+            $steps[0].status -ceq 'completed' -and $steps[0].conclusion -cin @('success', 'failure')) {
+            $evidence.stepNumber = $steps[0].number
+            $evidence.evidenceUrl = "$($valid.EvidenceUrl.TrimEnd('/'))#step:$($steps[0].number):1"
+        }
+    }
+    return $evidence
 }
 
 function Get-ClaimsPublicationDisposition {

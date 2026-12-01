@@ -2,7 +2,7 @@ using DotReticulum.Core;
 
 namespace DotReticulum.Transport.Tests;
 
-// Behaviour follows upstream RNS/Transport.py (e40191b3d193b46b7f2d8a44424a594cd758839b): packet_filter, _inbound transport forwarding,
+// Behavior follows upstream RNS/Transport.py (e40191b3d193b46b7f2d8a44424a594cd758839b): packet_filter, _inbound transport forwarding,
 // reverse-table proofs, path_request / path_request_handler, announce table path responses. These are in-process tests, not live interop.
 [Trait("Category", "Unit")]
 public class TransportRouterTests
@@ -213,7 +213,7 @@ public class TransportRouterTests
     }
 
     [Fact]
-    public async Task Forward_ToDirectNeighbour_StripsToHeader1_AndProofReturnsViaReverseTable_Once()
+    public async Task Forward_ToDirectNeighbor_StripsToHeader1_AndProofReturnsViaReverseTable_Once()
     {
         await using var rig = await Rig.CreateAsync(3);
         var (id, dest) = NewDestination();
@@ -288,7 +288,7 @@ public class TransportRouterTests
     }
 
     [Fact]
-    public async Task Send_UsesHeader2ForMultiHopPaths_DirectForNeighboursAndBroadcastWithoutPath()
+    public async Task Send_UsesHeader2ForMultiHopPaths_DirectForNeighborsAndBroadcastWithoutPath()
     {
         await using var rig = await Rig.CreateAsync(2);
         var (id, dest) = NewDestination();

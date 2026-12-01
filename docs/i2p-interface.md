@@ -35,13 +35,13 @@ It can take from a few seconds to several minutes to establish I2P connections, 
 
 ## Setting up the router
 
-Install and run an I2P router separately, and enable its SAM 3.1 service on a local endpoint. The conventional endpoint is `127.0.0.1:7656`. The native API also honours `I2P_SAM_ADDRESS=host:port` when no SAM host is given. The process running DotReticulum must be able to reach that endpoint.
+Install and run an I2P router separately, and enable its SAM 3.1 service on a local endpoint. The conventional endpoint is `127.0.0.1:7656`. The native API also honors `I2P_SAM_ADDRESS=host:port` when no SAM host is given. The process running DotReticulum must be able to reach that endpoint.
 
 A SAM endpoint that answers does not mean the router is ready. Let the router bootstrap normally and build client tunnels and lease sets. A freshly started, isolated router can answer SAM `HELLO` while still being unable to resolve or connect to destinations. Neither a SAM `STATUS OK` reply nor any router setting proves Reticulum stream delivery.
 
 The interface never changes router configuration. In some controlled i2pd 2.59.0 tests, `sam.singlethread=false` was used to avoid an observed destination-cleanup hazard. That setting is non-default, did not make native post-restart stream recovery pass, and is not required for normal use.
 
-## Behaviour
+## Behavior
 
 ### SAM sessions
 
@@ -49,7 +49,7 @@ Each SAM control and data connection negotiates `HELLO VERSION MIN=3.1 MAX=3.1`.
 
 The SAM parser handles fragmented lines and keeps packet bytes that arrive in the same read as the destination line. Session control sockets stay open while their streams are active. SAM `INVALID_ID`, a failed control socket or an incomplete session creation retires that session and creates a new one. An ordinary stream EOF or a connect failure for one peer does not discard an otherwise healthy initiator session.
 
-One setup deadline, 30 seconds by default, covers destination generation, session creation, naming and stream connect. The pinned Python SAM calls can wait for replies with no application timeout. When the native deadline expires, the pending data attempt is cancelled but a ready session is kept. This bounds recovery; it does not guarantee that a router will complete a stream.
+One setup deadline, 30 seconds by default, covers destination generation, session creation, naming and stream connect. The pinned Python SAM calls can wait for replies with no application timeout. When the native deadline expires, the pending data attempt is canceled but a ready session is kept. This bounds recovery; it does not guarantee that a router will complete a stream.
 
 ### Peers and framing
 
@@ -59,7 +59,7 @@ The parent sends no packet data. It owns the SAM sessions and publishes peers wi
 - A keepalive, an empty HDLC flag pair, is sent after ten seconds without packet writes. It is not a Reticulum packet and is not counted as one.
 - Peers are stale after 20 seconds, and reads time out after 110 seconds.
 - Frames use HDLC. Hardware MTU is 1064 bytes.
-- A failed data stream is isolated from other peers. A cancelled or failed packet write retires its stream, so a partial frame is never joined to a later packet.
+- A failed data stream is isolated from other peers. A canceled or failed packet write retires its stream, so a partial frame is never joined to a later packet.
 - Receive queues and peer counts are bounded. Malformed SAM lines, invalid destination data, malformed frames and oversized input are rejected. SAM tokens and destination structures from the router are validated before a peer is published.
 - Disposal closes only the interface's own SAM sockets. It does not stop the router.
 

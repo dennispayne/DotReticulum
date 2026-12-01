@@ -65,7 +65,7 @@ Measurements are recorded at ingress, before routing admission. A valid frame th
 
 ## Limitations
 
-Simulator and loopback tests do not establish physical RF behaviour. Physical-hardware testing is outside the current roadmap and remains unverified.
+Simulator and loopback tests do not establish physical RF behavior. Physical-hardware testing is outside the current roadmap and remains unverified.
 
 ## Verification
 
