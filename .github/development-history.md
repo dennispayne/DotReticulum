@@ -2,6 +2,24 @@
 
 Historical reference only: this file records milestone outcomes and verification evidence; active work is tracked in [TODO.md](../TODO.md), the original roadmap snapshot is [docs/archive/plan.md](../docs/archive/plan.md), and current-state documentation lives in `README.md` and `docs/`. Historical completion does not imply full Reticulum parity.
 
+## Release v1.5.7.188
+
+The annotated tag `v1.5.7.188` targets commit
+`49ebe578b96eaefcae204ec9ea4cb495ff44fe03`. Release run `46570474911`
+succeeded: all three native packages and installers passed their release
+checks, checksums were verified, and the GitHub release was created.
+The nuget.org job reported all five packages and symbol packages accepted;
+the GitHub Packages job also succeeded for all five packages. Shortly after
+publishing, the nuget.org flat-container indexes did not yet list the new
+version. Independent GitHub Packages version and consumption checks were
+unavailable because the local GitHub token lacks `read:packages`.
+
+Before tagging, `dotnet build DotReticulum.slnx -c Release --nologo -v quiet`
+passed with zero warnings and `dotnet test DotReticulum.slnx -c Release
+--no-build --nologo -v quiet` passed 1,918 and skipped 97. The prior hosted
+Test reference-retrieval failure remains unresolved; a successful release
+workflow does not establish those missing compatibility results.
+
 ## Claims presentation, documentation and package feeds
 
 The claims snapshot now shows only the individual outcome in each result
@@ -24,9 +42,9 @@ preserved.
 Tagged releases now configure an authenticated, job-owned GitHub Packages
 NuGet source and publish the same five package artifacts to both registries.
 The existing nuget.org publication remains independent; a registry failure is
-reported rather than silently treated as success. GitHub Packages publishing,
-visibility and cross-repository access have not been tested with a real
-release or token.
+reported rather than silently treated as success. At this milestone GitHub
+Packages publishing, visibility and cross-repository access had not yet been
+tested with a real release or token; see the later release entry above.
 
 On Windows, `dotnet build DotReticulum.slnx -c Release --nologo -v quiet`
 passed with zero warnings, and `dotnet test DotReticulum.slnx -c Release
@@ -48,7 +66,8 @@ not established. The upstream baseline was unavailable and the native Buffer
 integration jobs failed because the verified reference bundle was missing;
 the three Unit jobs passed. Claims `46569110385` succeeded and published
 the failed retrievals and unexecuted dependent cases without treating them
-as passes. No tagged release or live package publication was performed.
+as passes. No tagged release or live package publication had yet been
+performed at this milestone.
 
 ## Test navigation and staged reference retrieval
 
