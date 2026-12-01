@@ -65,7 +65,8 @@ own Describe setup, the full run passed. `pwsh -NoProfile -File
 tools\Invoke-PowerShellAnalysis.ps1` analyzed 80 tracked PowerShell files
 with zero findings. Badge producer regressions exercise both legacy and
 exact-Build titles, PR rejection, mismatched producers and unsuccessful Tests.
-Hosted publication and Linux SCM verification remain pending.
+Hosted publication and Linux SCM verification were subsequently exercised as
+described below.
 
 For commit `d0bc093a963d2d6c0d0cab4ae622b791469dc3c6`, hosted Build
 `46547069434` succeeded on all three platforms and Static analysis
@@ -84,7 +85,19 @@ The resolver now handles an explicitly selected Build without event data under
 strict mode, with a focused Pester regression. The upstream Compatibility
 artifact also unnecessarily retained its entire temporary Git repository
 (360 MB); its upload now retains only the report, NUnit results and retrieval
-provenance. A new hosted run is required to verify these corrections.
+provenance. Claims run `46551578565` subsequently published the snapshot for
+Test `46550176645` from commit `701b64e13d80be955a732d112f80a39e7e5cfa5d`;
+the snapshot links each executed T001 outcome to its actual job and shows
+dependent cases as not run or unavailable.
+
+Test `46550176645` failed Linux and macOS T001 because `rngit` could not
+establish a link to the hosted destination through `rmap.world`; Windows
+T001 passed. The Linux reference bundle was consequently unavailable and
+reference-dependent cases could not run. Linux Unit also exposed a race in
+`PacketInterfaceManagerTests.SpawnedChildrenAreAdoptedReceivedFromAndRemovedWhenTheirStreamEnds`:
+removal from the manager precedes asynchronous child disposal. The test now
+waits for both conditions before asserting the exact disposal count. Its
+focused Release test passed on Windows; hosted verification remains pending.
 
 The candidate reference-fetch harness now suppresses routine path-request and
 destination-hop lines in successful test console output while retaining the

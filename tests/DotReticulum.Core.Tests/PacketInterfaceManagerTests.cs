@@ -693,7 +693,7 @@ public class PacketInterfaceManagerTests
         Assert.Equal([1, 2], child2.Sent.Select(p => Packet.Parse(p).Payload.Span[0]).Select(b => (int)b));
 
         child1.EndStream();
-        await WaitUntil(() => !manager.Contains(child1));
+        await WaitUntil(() => !manager.Contains(child1) && Volatile.Read(ref child1.DisposeCalls) > 0);
         Assert.Equal(1, child1.DisposeCalls);
         await Assert.ThrowsAsync<ArgumentException>(async () => await manager.SendToAsync(MakePacket(4), child1));
         Assert.True(manager.Contains(child2));

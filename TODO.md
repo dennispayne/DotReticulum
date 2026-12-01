@@ -13,16 +13,16 @@ establish hardware interoperability.
 
 ## Test suite and claims reporting
 
-- [ ] Document a human-oriented map of Unit, Integration (including mixed-peer
+- [x] Document a human-oriented map of Unit, Integration (including mixed-peer
   interoperability), and shared comparative Compatibility tests: purposes,
   prerequisites, local commands, CI flow, results, skips and evidence limits.
-- [ ] Review C# test organization within the existing project-per-library
+- [x] Review C# test organization within the existing project-per-library
   structure. Replace phase-based names with behavior-based names where useful,
   group large suites by feature, and audit Unit/Integration/Live classification
   and explicit prerequisite skips. Preserve cases, reference-vector provenance,
   CI filters and coverage; update current selectors and documentation when names
   change, without rewriting historical records.
-- [ ] Inventory the Pester cases and their current runners, tags and inputs.
+- [x] Inventory the Pester cases and their current runners, tags and inputs.
   Organize process and tooling tests by behavior, replace `Parity*.Tests.ps1`
   filenames and phase-named descriptions, and update all active callers and
   documentation without changing test coverage, opt-ins or historical evidence.
@@ -30,12 +30,12 @@ establish hardware interoperability.
   Preserve reference/native prerequisites, process isolation, CI selection,
   independent coverage exports and existing failure/skip semantics; verify
   case inventories and representative local and CI execution before and after.
-- [ ] Generate `docs/Claims.md` from the existing claims catalog, discovered test
+- [x] Generate `docs/Claims.md` from the existing claims catalog, discovered test
   IDs and actual Compatibility results. Show each claim with its individual
   tests and Upstream/Linux/macOS/Windows outcomes, including uncovered claims
   and unavailable, skipped or failed results; never infer a whole-claim pass.
   Preserve the existing per-test Compatibility summary and commit-pinned links.
-- [ ] Publish the claims snapshot after trusted main-branch Test runs, with
+- [x] Publish the claims snapshot after trusted main-branch Test runs, with
   tested commit, reference pin, run and attempt provenance. Prevent stale runs,
   concurrent updates and untrusted artifacts from overwriting newer evidence;
   make incomplete or failed runs explicit and avoid a documentation-triggered
