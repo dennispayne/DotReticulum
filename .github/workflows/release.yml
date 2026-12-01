@@ -17,6 +17,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  checks:
+    name: Require successful CI
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Checkout release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Require Build, Test, and Static analysis for this commit
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./tools/Assert-ReleaseChecks.ps1 -Commit $env:GITHUB_SHA
+
   package:
     name: Package ${{ matrix.rid }}
     runs-on: ${{ matrix.os }}
@@ -278,7 +297,7 @@ jobs:
 
   publish:
     name: Publish GitHub release
-    needs: [verify, nuget-pack]
+    needs: [verify, nuget-pack, checks]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 15

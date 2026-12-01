@@ -98,6 +98,7 @@ if (!$InstallerOnly) {
     $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\Tooling\Coverage.Tests.ps1')
     $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\Tooling\StaticAnalysis.Tests.ps1')
     $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\Tooling\BuildArtifacts.Tests.ps1')
+    $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\Tooling\ReleaseChecks.Tests.ps1')
 }
 if ($InstallerDirectory) {
     $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\Tooling\NativeInstallers.Tests.ps1') -Data @{

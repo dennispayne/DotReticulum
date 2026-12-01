@@ -2,6 +2,27 @@
 
 Historical reference only: this file records milestone outcomes and verification evidence; active work is tracked in [TODO.md](../TODO.md), the original roadmap snapshot is [docs/archive/plan.md](../docs/archive/plan.md), and current-state documentation lives in `README.md` and `docs/`. Historical completion does not imply full Reticulum parity.
 
+## Release CI gate
+
+The Release workflow now requires the latest trusted main Build and Static
+analysis for the exact tagged commit, plus the successful automatic Test run
+produced by that Build. Missing, incomplete, failed, foreign or mismatched
+evidence blocks the GitHub release and both registry jobs. Test creation must
+follow the latest Build attempt, so an earlier Test cannot authorize a later
+Build rerun. Documentation-only commits require manual Build and Static
+analysis runs before tagging; Test follows Build. Manual Release dispatches
+still produce artifacts only. This gate does not retroactively change earlier
+releases or enforce rules on tags pointing to old workflow versions.
+
+On Windows, the isolated Pester 5.7.1 tooling suite
+`tests\Invoke-PesterTests.ps1 -ToolingOnly` passed 204 and skipped 7, and
+`pwsh -NoProfile -File tools\Invoke-PowerShellAnalysis.ps1` found no issues
+across 82 tracked files. The gate was also run against actual commit
+`12cf58d5e5df57b6aaf991b2680fd426e3f70ebf`: it accepted its successful
+Build and Static analysis and rejected failed Test `46567666026`. A real
+successful post-change release gate remains unverified until a tagged commit
+has successful matching CI and a new release is authorized.
+
 ## Release v1.5.7.188
 
 The annotated tag `v1.5.7.188` targets commit
