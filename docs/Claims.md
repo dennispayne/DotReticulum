@@ -4,9 +4,9 @@ Tested commit: `06975d188838724ef8a68d9912a708a14cd2dfe0`
 
 Pinned reference: `a29bfb51c468945c96a1ee22cae0114e993e2391`
 
-Test run: [`46552415740`](<https://github.com/dennispayne/DotReticulum/actions/runs/46552415740>) (attempt `1`)
+Test run: [`46552415740`](<https://github.com/dennispayne/DotReticulum/actions/runs/46552415740>) (attempt `2`)
 
-<!-- claims-publisher run=46552415740 attempt=1 commit=06975d188838724ef8a68d9912a708a14cd2dfe0 -->
+<!-- claims-publisher run=46552415740 attempt=2 commit=06975d188838724ef8a68d9912a708a14cd2dfe0 -->
 
 Each result is an individual Pester case outcome. No claim-level pass is inferred from its tests.
 
@@ -18,7 +18,7 @@ Citation: [docs/source/git.rst:33](<https://reticulum.network/manual/git.html#th
 
 | Test | Behavior | Upstream | Linux | macOS | Windows |
 | --- | --- | --- | --- | --- | --- |
-| [T001](<https://github.com/dennispayne/DotReticulum/blob/06975d188838724ef8a68d9912a708a14cd2dfe0/tests/Compatibility/Claims/GitRetrieval.Tests.ps1#L10>) | Git over Reticulum reference retrieval &gt; retrieves initially missing pinned objects using the candidate rngit | Unavailable | [Failed](<https://github.com/dennispayne/DotReticulum/actions/runs/46552415740/job/142319062589>) (run 46552415740, attempt 1) | [Passed](<https://github.com/dennispayne/DotReticulum/actions/runs/46552415740/job/142319062605>) (run 46552415740, attempt 1) | [Passed](<https://github.com/dennispayne/DotReticulum/actions/runs/46552415740/job/142319062500>) (run 46552415740, attempt 1) |
+| [T001](<https://github.com/dennispayne/DotReticulum/blob/06975d188838724ef8a68d9912a708a14cd2dfe0/tests/Compatibility/Claims/GitRetrieval.Tests.ps1#L10>) | Git over Reticulum reference retrieval &gt; retrieves initially missing pinned objects using the candidate rngit | Unavailable | [Failed](<https://github.com/dennispayne/DotReticulum/actions/runs/46552415740/job/142323890080>) (run 46552415740, attempt 2) | [Passed](<https://github.com/dennispayne/DotReticulum/actions/runs/46552415740/job/142319062605>) (run 46552415740, attempt 1) | [Passed](<https://github.com/dennispayne/DotReticulum/actions/runs/46552415740/job/142319062500>) (run 46552415740, attempt 1) |
 
 ## C002: Coordination\-less globally unique addressing and identification
 
