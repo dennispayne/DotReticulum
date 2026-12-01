@@ -113,7 +113,23 @@ The publisher now retains the original execution for identical repeated job
 records and rejects inconsistent repeats. Pester 5.7.1 passed all 20 focused
 publisher cases, the logic was checked against both actual job inventories, and
 `pwsh -NoProfile -File tools\Invoke-PowerShellAnalysis.ps1` found zero issues.
-Hosted rerun publication remains to be verified.
+The rerun of Claims `46555175289` then published successfully: the snapshot
+links Linux T001 to its failed attempt 2 job and macOS/Windows T001 to their
+actual successful attempt 1 jobs. The failed Linux link and dependent missing
+evidence remain visible; the retry did not resolve the hosted route.
+
+For publisher fix commit `8a1534dee087f60ee25d686e0d0d833c18703fbe`,
+Build `46555520658` and Static analysis `46555520583` succeeded. Test
+`46556100161` again passed Unit on all platforms and T001 on Windows/macOS;
+Linux `rngit` again reported that it could not establish the hosted link.
+The cause of that link failure is not established. Reference-dependent
+Compatibility and native Buffer Integration remained unavailable; the
+non-reference Pester CLI/tooling and contract cases continued. Respectively
+Linux/macOS/Windows CLI results were 188/182/189 passed and 4/10/3 skipped;
+contract results were 76/75/74 passed and 0/1/2 skipped, with 75
+reference-filtered cases not run per platform. Claims `46557421141` published
+the new per-test snapshot with the Linux failure, successful macOS/Windows
+retrievals and unavailable upstream evidence.
 
 The candidate reference-fetch harness now suppresses routine path-request and
 destination-hop lines in successful test console output while retaining the

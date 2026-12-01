@@ -26,7 +26,7 @@ establish hardware interoperability.
   Organize process and tooling tests by behavior, replace `Parity*.Tests.ps1`
   filenames and phase-named descriptions, and update all active callers and
   documentation without changing test coverage, opt-ins or historical evidence.
-- [ ] Simplify test discovery and entry points around those behavior groups.
+- [x] Simplify test discovery and entry points around those behavior groups.
   Preserve reference/native prerequisites, process isolation, CI selection,
   independent coverage exports and existing failure/skip semantics; verify
   case inventories and representative local and CI execution before and after.
@@ -35,7 +35,7 @@ establish hardware interoperability.
   tests and Upstream/Linux/macOS/Windows outcomes, including uncovered claims
   and unavailable, skipped or failed results; never infer a whole-claim pass.
   Preserve the existing per-test Compatibility summary and commit-pinned links.
-- [ ] Publish the claims snapshot after trusted main-branch Test runs, with
+- [x] Publish the claims snapshot after trusted main-branch Test runs, with
   tested commit, reference pin, run and attempt provenance. Prevent stale runs,
   concurrent updates and untrusted artifacts from overwriting newer evidence;
   make incomplete or failed runs explicit and avoid a documentation-triggered
