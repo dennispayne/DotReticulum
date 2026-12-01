@@ -40,6 +40,16 @@ and `Invoke-Pester -Path @(".\tests\Compatibility\Support\ClaimsDocument.Tests.p
 `pwsh -NoProfile -File
 tools\Invoke-PowerShellAnalysis.ps1` found no issues across 80 tracked files.
 
+For commit `12cf58d5e5df57b6aaf991b2680fd426e3f70ebf`, hosted Build
+`46567243620` and Static analysis `46567243591` succeeded. Test
+`46567666026` failed: all three native reference retrieval jobs reported
+that they could not establish a link to the hosted repository. The cause was
+not established. The upstream baseline was unavailable and the native Buffer
+integration jobs failed because the verified reference bundle was missing;
+the three Unit jobs passed. Claims `46569110385` succeeded and published
+the failed retrievals and unexecuted dependent cases without treating them
+as passes. No tagged release or live package publication was performed.
+
 ## Test navigation and staged reference retrieval
 
 The test reorganization groups C# tests by feature within their existing
