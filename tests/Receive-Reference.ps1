@@ -79,13 +79,14 @@ $network.Configuration | Set-Content -LiteralPath (Join-Path $config 'config') -
 if ($Application) {
     $fetch = Invoke-TestProcess $applicationPath @('rngit', 'fetch', $url, $repository,
         '--config', $config, '--timeout', "$TimeoutSeconds", '--single-branch') -TimeoutSeconds ($TimeoutSeconds + 30)
-    $fetch.Output | Write-Host
-    $fetch.Error | Write-Host
+    $bundleMatch = [regex]::Match($fetch.Output, 'Received (\d+) bundle bytes over Reticulum')
+    Write-ReferenceFetchDiagnostics -Output $fetch.Output -ErrorOutput $fetch.Error -Directory $root `
+        -Succeeded:($fetch.Code -eq 0 -and $bundleMatch.Success -and [long]$bundleMatch.Groups[1].Value -gt 0)
     if ($fetch.Code -ne 0) { throw "Native rngit fetch failed with exit $($fetch.Code)." }
-    if ($fetch.Output -notmatch 'Received (\d+) bundle bytes over Reticulum') {
+    if (!$bundleMatch.Success) {
         throw 'Native rngit did not report received bundle bytes.'
     }
-    $bytes = [long] $Matches[1]
+    $bytes = [long] $bundleMatch.Groups[1].Value
 }
 else {
     $info = [Diagnostics.ProcessStartInfo]::new((Resolve-Path -LiteralPath $Python).Path)

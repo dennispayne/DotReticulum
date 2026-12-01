@@ -126,6 +126,33 @@ Describe 'Compatibility harness' {
             { New-ReferenceGatewayConfiguration -Gateway 'first.example' -AdditionalGateway 'FIRST.EXAMPLE' } |
                 Should -Throw '*gateways must be distinct*'
         }
+
+        It 'hides routine route chatter on success while retaining complete diagnostics and warnings' {
+            $directory = Join-Path $TestDrive 'quiet-fetch'
+            $null = New-Item -ItemType Directory -Path $directory
+            $stdout = "Received 42 bundle bytes over Reticulum`n"
+            $stderr = @(
+                'Resolving path and establishing link...'
+                "Path request for $('a' * 32) on TcpClientPacketInterface"
+                "Destination $('b' * 32) is now 11 hops away on TcpClientPacketInterface"
+                'A real warning'
+            ) -join "`n"
+            $visible = (Write-ReferenceFetchDiagnostics -Output $stdout -ErrorOutput $stderr `
+                -Directory $directory -Succeeded 6>&1 | Out-String)
+            $visible | Should -Match 'Received 42 bundle bytes'
+            $visible | Should -Match 'A real warning'
+            $visible | Should -Not -Match 'Path request for|hops away'
+            (Get-Content -LiteralPath (Join-Path $directory 'native-fetch-stderr.txt') -Raw) |
+                Should -BeExactly $stderr
+        }
+
+        It 'keeps routing diagnostics visible on retrieval failure' {
+            $directory = Join-Path $TestDrive 'failed-fetch'
+            $null = New-Item -ItemType Directory -Path $directory
+            $stderr = "Path request for $('a' * 32) on TcpClientPacketInterface"
+            $visible = (Write-ReferenceFetchDiagnostics -Output '' -ErrorOutput $stderr -Directory $directory 6>&1 | Out-String)
+            $visible | Should -Match 'Path request for'
+        }
     }
 
     Context 'Compatibility discovery contracts' {

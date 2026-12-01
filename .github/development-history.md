@@ -86,6 +86,13 @@ artifact also unnecessarily retained its entire temporary Git repository
 (360 MB); its upload now retains only the report, NUnit results and retrieval
 provenance. A new hosted run is required to verify these corrections.
 
+The candidate reference-fetch harness now suppresses routine path-request and
+destination-hop lines in successful test console output while retaining the
+complete native stdout/stderr in the owned reference directory. Other messages
+remain visible, and failed or invalid fetches print their full diagnostics.
+Production router logging is unchanged. The Pester 5 gateway/diagnostics
+cases passed 4/4; pinned PowerShell analysis reported zero findings.
+
 ## Path-request ingress accounting
 
 On Windows, the pinned RNS 1.5.7 checkout
