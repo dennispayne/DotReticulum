@@ -1,4 +1,4 @@
-. (Join-Path $PSScriptRoot '..\..\Pester\TestProcess.ps1')
+. (Join-Path $PSScriptRoot '..\..\Pester\Support\TestProcess.ps1')
 . (Join-Path $PSScriptRoot 'Catalog.ps1')
 
 function Initialize-CompatibilityCandidate {

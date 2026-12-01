@@ -148,7 +148,7 @@ TCP and stream handling is exercised on Windows x64 and Linux x64. macOS ARM64 b
 
 ## Verification
 
-- `Parity6StreamTests` exercises TCP framing and reconnection, and serial parsing and configuration, against simulated sockets and ports.
+- `StreamTests` exercises TCP framing and reconnection, and serial parsing and configuration, against simulated sockets and ports.
 - `GenerateParity6StreamVectors.py` produces vectors from the pinned source. It never opens a physical serial device.
 
 These tests are software evidence. They are not a live Python TCP or KISS exchange, and not physical serial acceptance.

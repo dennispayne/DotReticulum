@@ -93,9 +93,9 @@ SAM is implemented with .NET sockets and filesystem APIs. Managed suites run on 
 
 | Test class | What it covers |
 | --- | --- |
-| `Parity6I2pTests` | SAM parsing, session lifetime, key persistence, reconnection, peer isolation, bounded queues and pinned-source vectors, using controlled simulators |
-| `Parity6I2pLiveTests` | Opt-in tests against an actual SAM router |
-| `Parity6I2pReferenceRecoveryTests` | Actual pinned-Python process restart |
+| `I2pTests` | SAM parsing, session lifetime, key persistence, reconnection, peer isolation, bounded queues and pinned-source vectors, using controlled simulators |
+| `I2pLiveTests` | Opt-in tests against an actual SAM router |
+| `I2pReferenceRecoveryTests` | Actual pinned-Python process restart |
 
 Tests target RNS 1.5.7 at `a29bfb51c468945c96a1ee22cae0114e993e2391` and LXMF 1.2.1. Detailed commands, timings and results are recorded in the [development history](../.github/development-history.md).
 

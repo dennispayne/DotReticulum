@@ -149,7 +149,7 @@ Backbone keeps the upstream Linux and Android platform gate. Linux x64 is exerci
 
 ## Verification
 
-- `Parity6BackboneTests`, `Parity6BackboneSharedIngressTests` and `Parity6PipeTests` cover bounded framing, child isolation, queue feedback, flap limits, process ownership, restart and cancellation.
+- `BackboneTests`, `BackboneSharedIngressTests` and `PipeTests` cover bounded framing, child isolation, queue feedback, flap limits, process ownership, restart and cancellation.
 - `GenerateParity6BackbonePipeVectors.py` invokes pinned reference methods through controlled adapters.
 
 Linux bearer selection and Windows Pipe process fixtures are exercised. These tests do not certify physical networks or Backbone support on macOS or Android.

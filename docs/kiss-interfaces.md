@@ -122,7 +122,7 @@ The interface uses the .NET serial provider or a caller-owned stream. Simulator 
 
 ## Verification
 
-- `Parity6KissTests` exercises KISS and AX.25 framing, configuration, READY, beacon and parser behaviour using recording serial adapters and a controlled clock.
+- `KissTests` exercises KISS and AX.25 framing, configuration, READY, beacon and parser behaviour using recording serial adapters and a controlled clock.
 - `GenerateParity6KissVectors.py` generates vectors from the pinned source using recording serial and owner adapters. No physical serial constructor is invoked and no device is opened.
 
 Software tests do not establish physical TNC or live radio interoperability.

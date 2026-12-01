@@ -132,7 +132,7 @@ jobs:
         run: |
           ./tests/Install-Pester.ps1
           Import-Module Pester -RequiredVersion 5.7.1
-          $result = Invoke-Pester -Path tests/Pester/StaticAnalysis.Tests.ps1 -PassThru
+          $result = Invoke-Pester -Path tests/Pester/Tooling/StaticAnalysis.Tests.ps1 -PassThru
           if ($result.FailedCount -gt 0 -or $result.Result -ne 'Passed' -or $result.SkippedCount -gt 0) { exit 1 }
 
       - name: Upload code scanning results

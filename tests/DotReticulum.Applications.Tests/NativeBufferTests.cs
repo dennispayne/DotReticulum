@@ -60,7 +60,7 @@ public sealed class NativeBufferTests(ITestOutputHelper log)
         {
             await using var python = await PyLinkNode.StartAsync("", tcpServerPort: port);
             await using var bridge = impair
-                ? new Parity4TransportLiveTests.ImpairedBridge(port, bitrate: bitrate, latencyMilliseconds: 20)
+                ? new TransportLiveTests.ImpairedBridge(port, bitrate: bitrate, latencyMilliseconds: 20)
                 : null;
             bridge?.Start();
             bridge?.DropNextChannel(fromClient: true);

@@ -59,21 +59,4 @@ Describe 'Git over Reticulum reference retrieval' {
         $Context.RetrievalPassed = $true
     }
 
-    AfterAll {
-        if ($Context.FetchReference -and $Context.RetrievalPassed) {
-            $environmentDirectory = Join-Path $Context.ReferenceDirectory 'python'
-            $bootstrapPython = if ($Context.Python) { $Context.Python } elseif ($IsWindows) { 'python' } else { 'python3' }
-            $Context.Python = $null
-            $Context.Upstream = $null
-            & (Join-Path $PSScriptRoot '..\..\Initialize-Reference.ps1') `
-                -Bundle (Join-Path $Context.ReferenceDirectory 'reference.bundle') `
-                -Directory $environmentDirectory -Python $bootstrapPython | Out-Host
-            $Context.Python = Join-Path $environmentDirectory $(if ($IsWindows) { 'venv\Scripts\python.exe' } else { 'venv\bin\python' })
-            $Context.Upstream = Join-Path $environmentDirectory 'upstream'
-        }
-        if ($Context.FetchReference -and !$Context.RetrievalPassed) {
-            $Context.Python = $null
-            $Context.Upstream = $null
-        }
-    }
 }

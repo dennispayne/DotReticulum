@@ -22,12 +22,12 @@ The simplest mixed mesh places Python leaves on opposite sides of **two actual t
 
 Other suites extend the same idea to separate contracts:
 
-- `Parity4TransportLiveTests` adds IFAC, a lost announce, 64 kbit/s serialization, 40 ms RTT, TCP reconnect and tunnels.
-- `Parity5TransferLiveTests` adds .NET endpoint Channel loss, retry and exhaustion, streams, bidirectional multi-megabyte resources, two MTUs and fresh-link recovery.
+- `TransportLiveTests` adds IFAC, a lost announce, 64 kbit/s serialization, 40 ms RTT, TCP reconnect and tunnels.
+- `TransferLiveTests` adds .NET endpoint Channel loss, retry and exhaustion, streams, bidirectional multi-megabyte resources, two MTUs and fresh-link recovery.
 
 ## Impaired resources and router restarts
 
-`Parity8CompatibilityLiveTests` builds an impaired path through both kinds of transport, using the existing verified adapters and their C# process owner:
+`MixedMeshRecoveryLiveTests` builds an impaired path through both kinds of transport, using the existing verified adapters and their C# process owner:
 
 ```text
 Python leaf A -- Python transport -- impaired TCP -- .NET transport -- Python leaf B
@@ -57,7 +57,7 @@ The initial four-part quota counts distinct packet hashes, not replayed frames, 
 
 The controlled-loss scenario uses the pinned default ingress capacities **1,024/128/128/8** (`Transport.py:143-146`), not its earlier two-slot override. A two-slot queue can drop part of an initial resource burst independently of the bearer, which would confound this isolated loss scenario. Before/after drop counters and shutdown snapshots now expose that distinction.
 
-Independent saturation and priority assertions keep their deliberately tiny queues and reference vectors in `Parity4RoutingTests`. This does not establish live recovery from simultaneous router overflow and bearer loss.
+Independent saturation and priority assertions keep their deliberately tiny queues and reference vectors in `RoutingTests`. This does not establish live recovery from simultaneous router overflow and bearer loss.
 
 ## Automatic endpoint timeout and fresh-session recovery
 
@@ -119,7 +119,7 @@ This proves a reference limitation, not that it is the sole cause of previously 
 Set `DOTRETICULUM_LIVE=1`, `DOTRETICULUM_UPSTREAM` to the pinned checkout and `DOTRETICULUM_PYTHON` to the isolated reference interpreter, then run:
 
 ```powershell
-dotnet test tests\DotReticulum.Applications.Tests\DotReticulum.Applications.Tests.csproj -c Release --filter "FullyQualifiedName~Parity8CompatibilityLiveTests" --logger "console;verbosity=normal"
+dotnet test tests\DotReticulum.Applications.Tests\DotReticulum.Applications.Tests.csproj -c Release --filter "FullyQualifiedName~MixedMeshRecoveryLiveTests" --logger "console;verbosity=normal"
 ```
 
 Without the opt-in, the tests explicitly skip. With it enabled, missing reference inputs, process failures, transfer failures and timeouts all fail; there are no successful early returns. Every listener is loopback-only, every process and config directory belongs to the test, and every wait has a bounded lifetime.

@@ -157,8 +157,8 @@ These are intentional:
 
 ## Verification
 
-* Endpoint and ratchet contracts: `tests\DotReticulum.Core.Tests\Parity5EndpointTests.cs` and `Parity5EndpointRatchetTests.cs`.
-* Local endpoints, known destinations and requests: `tests\DotReticulum.Transport.Tests\Parity5LocalEndpointTests.cs`, `Parity5EndpointKnownDestinationsTests.cs` and `Parity5RequestTests.cs`.
+* Endpoint and ratchet contracts: `tests\DotReticulum.Core.Tests\Destinations\EndpointTests.cs` and `EndpointRatchetTests.cs`.
+* Local endpoints, known destinations and requests: `tests\DotReticulum.Transport.Tests\Endpoints\LocalEndpointTests.cs`, `EndpointKnownDestinationsTests.cs` and `RequestTests.cs`.
 * Independent observations come from `tests\DotReticulum.Core.Tests\GenerateParity5EndpointVectors.py`, run against verified RNS 1.5.7 (`a29bfb51c468945c96a1ee22cae0114e993e2391`). The fixture records the imported module path, provider version and source SHA-256 values.
 
 These vectors and managed tests are bounded contract evidence. They are not live-node or NativeAOT interoperability evidence on their own.

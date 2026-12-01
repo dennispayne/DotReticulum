@@ -188,7 +188,7 @@ It does not execute arbitrary ConfigObj validators. Its diagnostics, editor owne
 
 | Tests | What they show |
 |---|---|
-| `tests/Pester/Parity7Identity.Tests.ps1` | Separate CLI processes, key persistence, editor ownership, network identity lookup, announces, and encryption/decryption with the pinned Python reference in both directions. |
-| `tests/DotReticulum.Applications.Tests/Parity7RnidTests.cs` | Reference vectors and identity utility behavior. |
+| `tests/Pester/ProcessIntegration/IdentityCli.Tests.ps1` | Separate CLI processes, key persistence, editor ownership, network identity lookup, announces, and encryption/decryption with the pinned Python reference in both directions. |
+| `tests/DotReticulum.Applications.Tests/RnidTests.cs` | Reference vectors and identity utility behavior. |
 
 These local TCP and vector results are separate from routed or impaired-topology acceptance. The pinned reference is RNS 1.5.7 with LXMF 1.2.1; older stored vectors keep their recorded source revision. Version numbering is described in [README versioning](../README.md#versioning).

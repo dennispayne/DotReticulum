@@ -178,9 +178,9 @@ All sources are from RNS 1.5.7 at `a29bfb51c468945c96a1ee22cae0114e993e2391`.
 Independent fixtures come from two generators in `tests\DotReticulum.Transport.Tests`. Both call `tests\Interop\reference_environment.py` before importing the reference. Older fixtures keep their original provenance.
 
 * `GenerateParity5ChannelVectors.py` covers envelopes, windows and ordering. Its window and order fixture uses a synthetic outlet, so it does not establish retry encryption. It also executes the declared-length tolerance.
-* `GenerateParity5ChannelRetryCryptoVectors.py` executes the real reference Channel, outlet, Packet, Link, Token and Transport retry path. It captures outbound packets over a synthetic established link, so it is not a handshake or live-node claim. `Parity5ChannelRetryCryptoTests.ActualReferencePacketResendChangesCiphertextAndHashButPreservesEnvelopeAndSequence` validates the capture, and the .NET link retry test checks the matching receipt and proof behaviour.
+* `GenerateParity5ChannelRetryCryptoVectors.py` executes the real reference Channel, outlet, Packet, Link, Token and Transport retry path. It captures outbound packets over a synthetic established link, so it is not a handshake or live-node claim. `ChannelRetryCryptoTests.ActualReferencePacketResendChangesCiphertextAndHashButPreservesEnvelopeAndSequence` validates the capture, and the .NET link retry test checks the matching receipt and proof behaviour.
 
-The xUnit coverage is in `tests\DotReticulum.Transport.Tests\Parity5ChannelTests.cs`, `Parity5ChannelBufferTests.cs`, `Parity5ChannelRetryCryptoTests.cs`, `ChannelTests.cs`, `ChannelResilienceTests.cs` and `LifecycleTests.cs`. It covers envelope encoding, sequence wrap, ordering, RTT and retry behaviour, stream limits, EOF, callbacks and shutdown.
+The xUnit coverage is in `tests\DotReticulum.Transport.Tests\Channels\ChannelProtocolTests.cs`, `ChannelBufferTests.cs`, `ChannelRetryCryptoTests.cs`, `ChannelTests.cs`, `ChannelResilienceTests.cs` and `LifecycleTests.cs`. It covers envelope encoding, sequence wrap, ordering, RTT and retry behaviour, stream limits, EOF, callbacks and shutdown.
 
 ### Live interoperability
 

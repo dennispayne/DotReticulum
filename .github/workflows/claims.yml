@@ -1,0 +1,62 @@
+name: Claims
+
+on:
+  workflow_run:
+    workflows: [Test]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+
+defaults:
+  run:
+    shell: pwsh
+
+concurrency:
+  group: claims-publication-main
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository && !startsWith(github.event.workflow_run.display_title, 'Test / Test request / ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout trusted publisher controls from main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Install pinned Pester for read-only discovery
+        run: ./tests/Install-Pester.ps1 -Version 5.7.1
+
+      - name: Validate source provenance and resolve exact tested commit
+        id: source
+        env:
+          REPOSITORY: ${{ github.repository }}
+          EVENT_PATH: ${{ github.event_path }}
+        run: ./tests/Compatibility/Publish-Claims.ps1 -Repository $env:REPOSITORY -EventPath $env:EVENT_PATH -ResolveSourceCommit -Workspace TestResults/claims-source-validation
+
+      - name: Checkout the verified exact tested source for read-only discovery
+        if: steps.source.outputs.source-verified == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.source.outputs.test-commit }}
+          path: tested-source
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Validate trusted provenance and publish claims snapshot
+        if: steps.source.outputs.source-verified == 'true'
+        env:
+          REPOSITORY: ${{ github.repository }}
+          EVENT_PATH: ${{ github.event_path }}
+        run: ./tests/Compatibility/Publish-Claims.ps1 -Repository $env:REPOSITORY -EventPath $env:EVENT_PATH -SourceRoot tested-source -Workspace TestResults/claims-publisher

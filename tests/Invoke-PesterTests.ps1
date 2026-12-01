@@ -6,6 +6,7 @@ Runs tooling and application process tests with Pester.
 .DESCRIPTION
 Requires Pester 5.7.1+. Uses the built Release DLL unless -Application is supplied.
 -ToolingOnly needs no application. Git remote comparisons require Python and Upstream.
+See docs\testing.md for the test groups, prerequisites and evidence boundaries.
 .PARAMETER Application
 Application executable or managed DLL under test. Defaults to the built Release DLL.
 .PARAMETER ToolingOnly
@@ -94,12 +95,12 @@ if ($ToolingOnly -and !$PSBoundParameters.ContainsKey('Application')) { $Applica
 Import-Module Pester -MinimumVersion 5.7.1 -ErrorAction Stop
 $containers = @()
 if (!$InstallerOnly) {
-    $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\Coverage.Tests.ps1')
-    $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\StaticAnalysis.Tests.ps1')
-    $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\BuildArtifacts.Tests.ps1')
+    $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\Tooling\Coverage.Tests.ps1')
+    $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\Tooling\StaticAnalysis.Tests.ps1')
+    $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\Tooling\BuildArtifacts.Tests.ps1')
 }
 if ($InstallerDirectory) {
-    $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\NativeInstallers.Tests.ps1') -Data @{
+    $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\Tooling\NativeInstallers.Tests.ps1') -Data @{
         InstallerDirectory = (Resolve-Path -LiteralPath $InstallerDirectory).Path
         StagedPackageDirectory = (Resolve-Path -LiteralPath $StagedPackageDirectory).Path
         Version = $InstallerVersion
@@ -113,30 +114,37 @@ if (!$ToolingOnly) {
         if ([IO.Path]::GetExtension($resolved) -eq '.dll') {
             throw '-NativePackaging requires a published native application, not a managed DLL.'
         }
-        $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\Parity8Packaging.Tests.ps1') -Data @{
+        $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\ProcessIntegration\NativePackageInstallation.Tests.ps1') -Data @{
             Application = $resolved
         }
     }
-    $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\Cli.Tests.ps1') -Data @{ Application = $resolved }
-    $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\Parity3Configuration.Tests.ps1') -Data @{ Application = $resolved }
-    $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\Parity4Interfaces.Tests.ps1') -Data @{ Application = $resolved }
-    $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\Parity5Resources.Tests.ps1') -Data @{ Application = $resolved }
-    $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\Parity6Interfaces.Tests.ps1') -Data @{ Application = $resolved }
-    foreach ($suite in 'Identity', 'NetworkUtilities', 'Shell', 'Device', 'Transfer') {
+    $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\ProcessIntegration\Cli.Tests.ps1') -Data @{ Application = $resolved }
+    $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\ProcessIntegration\DaemonConfiguration.Tests.ps1') -Data @{ Application = $resolved }
+    $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\ProcessIntegration\AuthenticatedTcpInterface.Tests.ps1') -Data @{ Application = $resolved }
+    $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\ProcessIntegration\StreamedResourceStorage.Tests.ps1') -Data @{ Application = $resolved }
+    $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\ProcessIntegration\NativeInterfaceProcesses.Tests.ps1') -Data @{ Application = $resolved }
+    $processSuites = @(
+        @{ Name = 'Identity'; File = 'IdentityCli' }
+        @{ Name = 'NetworkUtilities'; File = 'NetworkUtilityProcesses' }
+        @{ Name = 'Shell'; File = 'RemoteShell' }
+        @{ Name = 'Device'; File = 'DeviceMaintenance' }
+        @{ Name = 'Transfer'; File = 'FileTransferAndRemoteExecution' }
+    )
+    foreach ($suite in $processSuites) {
         $data = @{
             Application = $resolved
             Python = $Python
             Upstream = $Upstream
         }
-        if ($suite -eq 'Device') {
+        if ($suite.Name -eq 'Device') {
             $data.AuthorizeRNodeFirmware = [bool] $AuthorizeRNodeFirmware
             $data.RNodeUsbSerial = $RNodeUsbSerial
             $data.RNodeFirmwareVersion = $RNodeFirmwareVersion
             $data.RNodeFlasher = $RNodeFlasher
         }
-        $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot "Pester\Parity7$suite.Tests.ps1") -Data $data
+        $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot "Pester\ProcessIntegration\$($suite.File).Tests.ps1") -Data $data
     }
-    $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\SharedRuntime.Tests.ps1') -Data @{
+    $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\ProcessIntegration\SharedRuntime.Tests.ps1') -Data @{
         Application = $resolved
         Python = $Python
         Upstream = $Upstream
@@ -145,20 +153,20 @@ if (!$ToolingOnly) {
         $presentationProject = Join-Path $PSScriptRoot 'Fixtures\RngitPresentationBackend\RngitPresentationBackend.csproj'
         & dotnet build $presentationProject -c Release --nologo -v quiet
         if ($LASTEXITCODE -ne 0) { throw 'Presentation subprocess fixture build failed.' }
-        $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\RngitHosting.Tests.ps1') -Data @{
+        $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\ProcessIntegration\RngitHosting.Tests.ps1') -Data @{
             Application = $resolved
             Python = $Python
             Upstream = $Upstream
         }
-        $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\Rngcs.Tests.ps1') -Data @{
+        $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\ProcessIntegration\Rngcs.Tests.ps1') -Data @{
             Application = $resolved
             Python = $Python
             Upstream = $Upstream
         }
-        $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\MediaTemplates.Tests.ps1')
+        $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\ProcessIntegration\MediaTemplates.Tests.ps1')
     }
     if ($GitRemote) {
-        $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\GitRemote.Tests.ps1') -Data @{
+        $containers += New-PesterContainer -Path (Join-Path $PSScriptRoot 'Pester\ProcessIntegration\GitRemote.Tests.ps1') -Data @{
             Application = $resolved
             Python = (Resolve-Path -LiteralPath $Python).Path
             Upstream = (Resolve-Path -LiteralPath $Upstream).Path

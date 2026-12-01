@@ -1,5 +1,5 @@
 name: Test
-run-name: Test / ${{ github.event.workflow_run.name }} / ${{ github.event.workflow_run.head_sha }}
+run-name: Test / ${{ github.event.workflow_run.name }} / ${{ github.event.workflow_run.head_sha }} / ${{ github.event.workflow_run.id }}
 
 on:
   workflow_run:
@@ -88,8 +88,32 @@ jobs:
         run: |
           "report-attempt=$env:GITHUB_RUN_ATTEMPT" | Add-Content -LiteralPath $env:GITHUB_OUTPUT
 
-  compatibility:
-    name: Compatibility (${{ matrix.rid }})
+      - name: Record exact Test and Build provenance
+        env:
+          BUILD_RUN_ID: ${{ steps.source.outputs.run-id }}
+          TEST_COMMIT: ${{ steps.checkout.outputs.commit }}
+        run: |
+          $null = New-Item -ItemType Directory -Force -Path TestResults/source-provenance
+          @{
+            schemaVersion = 1
+            repository = $env:GITHUB_REPOSITORY
+            testRunId = [long]$env:GITHUB_RUN_ID
+            reportAttempt = [int]$env:GITHUB_RUN_ATTEMPT
+            buildRunId = [long]$env:BUILD_RUN_ID
+            testCommit = $env:TEST_COMMIT
+          } | ConvertTo-Json | Set-Content -LiteralPath TestResults/source-provenance/source.json -Encoding utf8
+
+      - name: Retain exact Test and Build provenance
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: source-provenance-${{ steps.mode.outputs.report-attempt }}
+          path: TestResults/source-provenance/source.json
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
+
+  reference-retrieval:
+    name: Reference retrieval (${{ matrix.rid }})
     needs: source
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -124,8 +148,8 @@ jobs:
       - name: Install Pester
         run: ./tests/Install-Pester.ps1
 
-      - name: Run shared scenarios, retrieving the reference with this native candidate
-        run: ./tests/Compatibility/Invoke-CompatibilityTests.ps1 -Application $env:DOTRETICULUM_NATIVE_EXE -Implementation DotReticulum -FetchReference -ReferenceDirectory "$env:RUNNER_TEMP/candidate-reference" -Gateway rmap.world -Label '${{ matrix.rid }}' -NoJobSummary
+      - name: Execute T001 with this native candidate
+        run: ./tests/Compatibility/Invoke-CompatibilityTests.ps1 -Application $env:DOTRETICULUM_NATIVE_EXE -Implementation DotReticulum -FetchReference -ReferenceDirectory "$env:RUNNER_TEMP/candidate-reference" -Gateway rmap.world -Stage Retrieval -Label '${{ matrix.rid }}' -NoJobSummary
 
       - name: Retain the canonical candidate-fetched source
         if: ${{ !cancelled() && matrix.rid == 'linux-x64' }}
@@ -138,6 +162,105 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
           overwrite: true
+
+      - name: Retain retrieval-stage Pester evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: retrieval-${{ matrix.rid }}-${{ needs.source.outputs.report-attempt }}
+          path: TestResults/compatibility/
+          if-no-files-found: warn
+          retention-days: 14
+          overwrite: true
+
+  compatibility:
+    name: Compatibility (${{ matrix.rid }})
+    needs: [source, reference-retrieval]
+    if: ${{ always() && !cancelled() && needs.source.result == 'success' }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: *platforms
+    steps:
+      - name: Checkout exact producing source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.source.outputs.commit }}
+          persist-credentials: false
+
+      - name: Verify and use Build artifacts
+        uses: ./.github/actions/use-build
+        with:
+          run-id: ${{ needs.source.outputs.run-id }}
+          commit: ${{ needs.source.outputs.commit }}
+          attested: ${{ needs.source.outputs.attested }}
+          rid: ${{ matrix.rid }}
+          native: 'true'
+
+      - name: Download this candidate's retrieval evidence
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: retrieval-${{ matrix.rid }}-${{ needs.source.outputs.report-attempt }}
+          path: artifacts/retrieval
+
+      - name: Reuse the canonical candidate-fetched reference
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: reference-source-${{ needs.source.outputs.report-attempt }}
+          path: artifacts/reference
+
+      - name: Validate retrieval handoff
+        id: handoff
+        run: |
+          $report = 'artifacts/retrieval/compatibility.json'
+          if (!(Test-Path -LiteralPath $report)) {
+            Write-Warning 'Retrieval did not produce a candidate report; Compatibility evidence is unavailable.'
+            exit 0
+          }
+          $null = New-Item -ItemType Directory -Force -Path TestResults/compatibility
+          ./tests/Compatibility/Merge-CompatibilityStages.ps1 -Retrieval $report -Output TestResults/compatibility/compatibility.json
+          $rows = @(Get-Content -LiteralPath $report -Raw | ConvertFrom-Json)
+          if (($rows | Where-Object Id -EQ 'T001').Result -cne 'Passed') {
+            Write-Warning 'Retrieval did not pass; remaining cases remain not run.'
+            exit 0
+          }
+          if (!(Test-Path -LiteralPath 'artifacts/reference/reference.bundle')) {
+            throw 'Canonical Linux reference is unavailable; remaining cases cannot run.'
+          }
+          'ready=true' | Add-Content -LiteralPath $env:GITHUB_OUTPUT
+
+      - name: Provision the verified pinned reference
+        if: ${{ steps.handoff.outputs.ready == 'true' }}
+        run: |
+          $python = if ($IsWindows) { 'python' } else { 'python3' }
+          ./tests/Initialize-Reference.ps1 -Bundle artifacts/reference/reference.bundle -Directory "$env:RUNNER_TEMP/pinned-python" -Python $python
+
+      - name: Install Pester
+        if: ${{ steps.handoff.outputs.ready == 'true' }}
+        run: ./tests/Install-Pester.ps1
+
+      - name: Run remaining shared scenarios
+        id: remaining
+        if: ${{ steps.handoff.outputs.ready == 'true' }}
+        continue-on-error: true
+        run: ./tests/Compatibility/Invoke-CompatibilityTests.ps1 -Application $env:DOTRETICULUM_NATIVE_EXE -Implementation DotReticulum -Stage Remaining -OutputDirectory TestResults/remaining -Label '${{ matrix.rid }}' -NoJobSummary
+
+      - name: Merge actual Pester outcomes
+        if: ${{ !cancelled() && steps.handoff.outputs.ready == 'true' }}
+        run: |
+          $remaining = 'TestResults/remaining/compatibility.json'
+          if (Test-Path -LiteralPath $remaining) {
+            ./tests/Compatibility/Merge-CompatibilityStages.ps1 -Retrieval artifacts/retrieval/compatibility.json -Remaining $remaining -Output TestResults/compatibility/compatibility.json
+            Copy-Item -LiteralPath $remaining -Destination TestResults/compatibility/remaining-stage.json
+          }
+          if (Test-Path -LiteralPath 'TestResults/remaining/DotReticulum.nunit.xml') {
+            Copy-Item -LiteralPath TestResults/remaining/DotReticulum.nunit.xml -Destination TestResults/compatibility/remaining.nunit.xml
+          }
+          if (!(Test-Path -LiteralPath $remaining)) { throw 'Remaining Compatibility execution produced no report.' }
+          if ('${{ steps.remaining.outcome }}' -ne 'success') { throw 'Remaining Compatibility execution failed.' }
 
       - name: Retain Compatibility evidence
         if: ${{ !cancelled() }}
@@ -203,7 +326,7 @@ jobs:
 
   integration:
     name: Integration (${{ matrix.rid }})
-    needs: [source, compatibility]
+    needs: [source, reference-retrieval]
     if: ${{ always() && !cancelled() && needs.source.result == 'success' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: ${{ needs.source.outputs.full-integration == 'true' && 120 || 45 }}
@@ -279,7 +402,7 @@ jobs:
           ./tests/Install-Pester.ps1
           Import-Module Pester -RequiredVersion 5.7.1
           $configuration = New-PesterConfiguration
-          $configuration.Run.Container = @('Coverage', 'StaticAnalysis', 'BuildArtifacts', 'Parity8Packaging') | ForEach-Object {
+          $configuration.Run.Container = @('Tooling/Coverage', 'Tooling/StaticAnalysis', 'Tooling/BuildArtifacts', 'ProcessIntegration/NativePackageInstallation') | ForEach-Object {
             New-PesterContainer -Path "tests/Pester/$_.Tests.ps1" -Data @{ Application = $env:DOTRETICULUM_NATIVE_EXE }
           }
           $configuration.Run.PassThru = $true
@@ -336,7 +459,7 @@ jobs:
 
   upstream-baseline:
     name: Compatibility / Upstream
-    needs: [source, compatibility]
+    needs: [source, reference-retrieval]
     if: ${{ always() && !cancelled() && needs.source.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25

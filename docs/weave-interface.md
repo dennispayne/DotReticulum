@@ -60,7 +60,7 @@ The interface uses the shared serial provider and owned streams. Software suites
 
 ## Verification
 
-- `Parity6WeaveTests` exercises WDCL discovery, handshake, packet delivery, display, command and framing behaviour with owned streams and recording adapters.
+- `WeaveTests` exercises WDCL discovery, handshake, packet delivery, display, command and framing behaviour with owned streams and recording adapters.
 - `GenerateParity6WeaveVectors.py` generates the pinned reference vectors without opening a serial device.
 
 These tests do not establish physical serial, Bluetooth, Android or live mixed-node interoperability.

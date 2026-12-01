@@ -46,7 +46,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot 'Pester\TestProcess.ps1')
+. (Join-Path $PSScriptRoot 'Pester\Support\TestProcess.ps1')
 . (Join-Path $PSScriptRoot 'Compatibility\Support\Reference.ps1')
 $network = New-ReferenceGatewayConfiguration -Gateway $Gateway -AdditionalGateway $AdditionalGateway -Port $Port
 if (Test-Path -LiteralPath $Directory) { throw 'Fetch directory must be fresh.' }

@@ -69,6 +69,6 @@ Simulator and loopback tests do not establish physical RF behaviour. Physical-ha
 
 ## Verification
 
-`Parity8PhyTests` in the Core, Interfaces, Transport and Applications test projects covers reference observations, FIFO eviction and duplicate handling, sparse fields, radio and peer separation, reconnect, absence of PHY data on TCP, disabled tracking, authenticated shared-instance lookup and receipts without observers.
+`PhyTests` in the Core, Interfaces, Transport and Applications test projects covers reference observations, FIFO eviction and duplicate handling, sparse fields, radio and peer separation, reconnect, absence of PHY data on TCP, disabled tracking, authenticated shared-instance lookup and receipts without observers.
 
 `tests\DotReticulum.Core.Tests\GenerateParity8PhyVectors.py` executes the pinned RNS 1.5.7 packet, transport, Reticulum and Link methods at `a29bfb51c468945c96a1ee22cae0114e993e2391`. Its in-memory interface and singleton setup avoids starting a daemon and does not replace protocol methods.

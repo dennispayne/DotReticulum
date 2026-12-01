@@ -479,8 +479,8 @@ The node keeps at most 256 links and uses four request workers with a bounded qu
 
 ## Verification
 
-- `RngitTests` in `tests/DotReticulum.Applications.Tests/RngitTests.cs` exercises clone and fetch against the pinned Python `ReticulumGitNode`. It covers exact refs, HEAD and tree, strict fsck, denied reads, response limits, cancellation, incremental missing-object retrieval and no-change fetches. Live cases are opt-in.
-- `tests/Pester/GitRemote.Tests.ps1` exercises the helper through real Git processes against the pinned Python peer when enabled. It covers working and bare clones, branches and tags, missing-object and unchanged fetches, push behavior and failure paths.
+- `RngitTests` in `tests/DotReticulum.Applications.Tests/Git/RngitTests.cs` exercises clone and fetch against the pinned Python `ReticulumGitNode`. It covers exact refs, HEAD and tree, strict fsck, denied reads, response limits, cancellation, incremental missing-object retrieval and no-change fetches. Live cases are opt-in.
+- `tests/Pester/ProcessIntegration/GitRemote.Tests.ps1` exercises the helper through real Git processes against the pinned Python peer when enabled. It covers working and bare clones, branches and tags, missing-object and unchanged fetches, push behavior and failure paths.
 
 The harness verifies the imported RNS revision and tracked source files. Hosted platform evidence is distinct from live-node or mixed-topology evidence, and loopback tests do not establish public-network compatibility.
 

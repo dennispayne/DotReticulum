@@ -46,7 +46,7 @@ $null = New-Item -ItemType Directory -Force -Path $OutputDirectory
 $OutputDirectory = (Resolve-Path -LiteralPath $OutputDirectory).Path
 
 $data = @{ Application = $resolved; Python = $Python; Upstream = $Upstream }
-$suites = Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'Pester') -Filter '*.Tests.ps1' |
+$suites = Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'Pester\ProcessIntegration') -Filter '*.Tests.ps1' |
     Where-Object { Select-String -LiteralPath $_.FullName -Pattern "Contract:" -Quiet }
 $containers = @($suites | ForEach-Object {
     $declared = (Get-Command $_.FullName).Parameters.Keys

@@ -49,6 +49,7 @@ Every page targets RNS 1.5.7 at `a29bfb51c468945c96a1ee22cae0114e993e2391`. Stat
 
 ## Compatibility
 
+- [Testing](testing.md): suite purposes, local commands and how to interpret CI evidence.
 - [Compatibility contracts](compatibility-contracts.md): the status and evidence for each upstream contract, and how compatibility is tested.
 - [Mixed Python/.NET mesh](compatibility-mesh.md): the opt-in mixed mesh test, its topology and its recovery observations.
 

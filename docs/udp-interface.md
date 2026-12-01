@@ -68,7 +68,7 @@ The implementation uses .NET sockets and network-interface enumeration. Windows 
 
 ## Verification
 
-- `Parity6UdpTests` covers receive-only, forward-only and combined configuration, port precedence, resolution, malformed and oversized datagrams, and lifecycle behaviour.
+- `UdpTests` covers receive-only, forward-only and combined configuration, port precedence, resolution, malformed and oversized datagrams, and lifecycle behaviour.
 - `GenerateParity6UdpVectors.py` executes the pinned RNS 1.5.7 constructor at `a29bfb51c468945c96a1ee22cae0114e993e2391` with ephemeral loopback listeners.
 
 These tests are software evidence, not physical-network interoperability.

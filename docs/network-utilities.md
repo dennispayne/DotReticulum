@@ -223,7 +223,7 @@ The reference provenance is recorded as source digests. They identify the pinned
 
 `tests/DotReticulum.Applications.Tests/GenerateParity7NetworkUtilityVectors.py` runs each pinned Python utility's `--help` and records the exact help text and source-file digests in `tests/DotReticulum.Applications.Tests/Fixtures/parity7-network-utilities.json`.
 
-The managed tests in `tests/DotReticulum.Applications.Tests/Parity7NetworkUtilitiesTests.cs` and the Pester process tests verify:
+The managed tests in `tests/DotReticulum.Applications.Tests/NetworkUtilitiesTests.cs` and the Pester process tests verify:
 
 - captured option contracts, dispatch, help and version, and malformed input
 - pre-runtime argument validation for `rnpath`

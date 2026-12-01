@@ -237,7 +237,7 @@ Upstream Python `rncp` on Windows cannot receive files with ordinary Windows pat
 
 | Tests | What they show |
 |---|---|
-| `tests/DotReticulum.Applications.Tests/RncpRnxTests.cs` | Parser, authorization, file and process behavior. |
-| `tests/DotReticulum.Applications.Tests/LiveRncpRnxTests.cs` | Live tests with separate native and pinned Python processes. |
+| `tests/DotReticulum.Applications.Tests/FileTransfer/RncpRnxTests.cs` | Parser, authorization, file and process behavior. |
+| `tests/DotReticulum.Applications.Tests/FileTransfer/LiveRncpRnxTests.cs` | Live tests with separate native and pinned Python processes. |
 
 Pinned-reference vectors and live interoperability are separate evidence. Windows upstream file receive uses the disclosed `rncp_win_shim.py`, so no claim is made for unmodified upstream Windows filesystem behavior.

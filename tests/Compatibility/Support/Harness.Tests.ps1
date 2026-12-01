@@ -9,7 +9,7 @@ Describe 'Compatibility harness' {
         . (Join-Path $PSScriptRoot 'Discovery.ps1')
         . (Join-Path $PSScriptRoot 'Export.ps1')
         . (Join-Path $PSScriptRoot 'Preparation.ps1')
-        . (Join-Path $PSScriptRoot '..\..\Pester\TestProcess.ps1')
+        . (Join-Path $PSScriptRoot '..\..\Pester\Support\TestProcess.ps1')
         $harnessRunner = Join-Path $PSScriptRoot '..\Invoke-CompatibilityTests.ps1'
         $harnessWork = Join-Path $PSScriptRoot "..\..\..\TestResults\compatibility-harness-$([guid]::NewGuid().ToString('N'))"
         $null = New-Item -ItemType Directory -Path $harnessWork
@@ -246,6 +246,31 @@ Describe 'Compatibility harness' {
             (Join-Path $directory 'DotReticulum\retrieval-provenance.json') | Should -Not -Exist
         }
 
+        It 'runs only T001 during the retrieval stage and leaves other discovered cases not run' {
+            if (!$harnessApplication) { Set-ItResult -Skipped -Because 'Supply a published native -Application.'; return }
+            $directory = Join-Path $harnessWork 'retrieval-stage'
+            $reference = Join-Path $harnessWork 'retrieval-stage-reference'
+            $result = Invoke-TestProcess pwsh @('-NoProfile', '-File', $harnessRunner, '-Application', $harnessApplication,
+                '-Implementation', 'DotReticulum', '-FetchReference', '-ReferenceDirectory', $reference,
+                '-Gateway', 'invalid/gateway', '-OutputDirectory', $directory, '-Stage', 'Retrieval', '-NoJobSummary')
+            $result.Code | Should -Be 1
+            $rows = @(Get-Content -LiteralPath (Join-Path $directory 'compatibility.json') -Raw | ConvertFrom-Json)
+            ($rows | Where-Object Id -EQ T001).Result | Should -BeExactly Failed
+            @($rows | Where-Object { $_.Id -ne 'T001' -and $_.Result -ne 'NotRun' }).Count | Should -Be 0
+        }
+
+        It 'excludes T001 from the remaining stage even when reference prerequisites are missing' {
+            if (!$harnessApplication) { Set-ItResult -Skipped -Because 'Supply a published native -Application.'; return }
+            $directory = Join-Path $harnessWork 'remaining-stage'
+            $result = Invoke-TestProcess pwsh @('-NoProfile', '-File', $harnessRunner, '-Application', $harnessApplication,
+                '-Implementation', 'DotReticulum', '-Python', '', '-Upstream', '', '-OutputDirectory', $directory,
+                '-Stage', 'Remaining', '-NoJobSummary')
+            $result.Code | Should -Be 1
+            $rows = @(Get-Content -LiteralPath (Join-Path $directory 'compatibility.json') -Raw | ConvertFrom-Json)
+            ($rows | Where-Object Id -EQ T001).Result | Should -BeExactly NotRun
+            @($rows | Where-Object { $_.Id -ne 'T001' -and $_.Result -eq 'Failed' }).Count | Should -BeGreaterThan 0
+        }
+
         It 'retains a real case failure and continues unrelated cases for both candidates' {
             if (!$harnessApplication -or !$harnessPython -or !$harnessUpstream) {
                 Set-ItResult -Skipped -Because 'Supply -Application, -Python and -Upstream to exercise real candidates.'
@@ -281,8 +306,10 @@ Describe 'Compatibility harness' {
             $result.Code | Should -Be 0 -Because "$($result.Error) $($result.Output)"
             (Join-Path $directory 'compatibility.json') | Should -Not -Exist
             $rows = @(Get-Content -LiteralPath (Join-Path $directory 'upstream.json') -Raw | ConvertFrom-Json)
-            @($rows | Where-Object Result -EQ Passed).Count | Should -Be (@(Get-CompatibilityDiscovery).Count - 1)
+            $expectedSkipped = if ($IsWindows) { 2 } else { 1 }
+            @($rows | Where-Object Result -EQ Passed).Count | Should -Be (@(Get-CompatibilityDiscovery).Count - $expectedSkipped)
             ($rows | Where-Object Id -EQ T001).Result | Should -BeExactly Skipped
+            ($rows | Where-Object Id -EQ T057).Result | Should -BeExactly $(if ($IsWindows) { 'Skipped' } else { 'Passed' })
             (Join-Path $directory 'Upstream.nunit.xml') | Should -Exist
         }
     }

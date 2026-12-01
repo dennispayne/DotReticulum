@@ -1,0 +1,90 @@
+# Testing DotReticulum
+
+The test suites answer different questions. Their results describe the
+specific behavior and environment exercised, not complete Reticulum parity.
+
+| Suite | Question | Where |
+| --- | --- | --- |
+| Unit | Do individual behaviors and controlled component interactions work? | `tests\DotReticulum.*.Tests` |
+| Integration | Do components, processes, published executables and peers work together? | C# test projects and `tests\Pester\ProcessIntegration` |
+| Compatibility | Does the same advertised upstream behavior pass for both the pinned Python reference and each native candidate? | `tests\Compatibility\Claims` |
+| Tooling | Do test, reporting, build and installation tools behave correctly? | `tests\Pester\Tooling` |
+
+Integration includes real .NET/Python interoperability. A mixed-peer test
+demonstrates the exchanges it actually exercises; it is not automatically a
+shared Compatibility comparison. The shared suite runs the same scenarios and
+assertions against upstream and the native Linux, macOS and Windows candidates.
+In multi-node scenarios the peer remains upstream; the upstream baseline uses
+upstream as both candidate and peer.
+
+The C# test projects mirror the production projects; larger groups have feature
+directories such as `Transport.Tests\Links`, `Transport.Tests\Resources` and
+`Applications.Tests\Git` (under their respective `tests\DotReticulum.*` paths).
+Reference-vector generators and fixtures remain beside their owning projects.
+
+## Running locally
+
+From the repository root, with the .NET 10 SDK:
+
+```powershell
+dotnet build DotReticulum.slnx -c Release
+dotnet test DotReticulum.slnx -c Release
+dotnet test tests\DotReticulum.Core.Tests\DotReticulum.Core.Tests.csproj -c Release --filter "FullyQualifiedName~PacketTests"
+```
+
+Protocol vectors are not live-peer evidence. Live tests are opt-in and need a
+verified pinned Python environment; native tests need a published executable.
+Individual skips state missing prerequisites. `tests\Invoke-Tests.ps1 -Live`
+accepts `-Python`, `-Upstream` and, for native cases, `-NativeExe`; run
+`Get-Help .\tests\Invoke-Tests.ps1 -Full` for details.
+
+PowerShell 7 and Pester 5.7.1 or later are required for process and tooling
+tests. Some process cases require `-Python` and `-Upstream` and fail explicitly
+when those inputs are absent; contract Integration excludes reference-tagged
+cases when the verified peer is unavailable. Install dependencies explicitly,
+then use:
+
+```powershell
+pwsh -NoProfile -File tests\Invoke-PesterTests.ps1 -ToolingOnly
+pwsh -NoProfile -File tests\Invoke-Tests.ps1 -Pester
+pwsh -NoProfile -File tests\Compatibility\Get-CompatibilityTests.ps1 -IncludeUncoveredClaims
+```
+
+Discovery only lists claims and cases; it does not fetch or start nodes. The
+Compatibility runner can prepare a native candidate and reference itself:
+
+```powershell
+pwsh -NoProfile -File tests\Compatibility\Invoke-CompatibilityTests.ps1
+```
+
+This requires Git, Python, the .NET SDK, NativeAOT tools and access to a
+Reticulum gateway. The reference is pinned and its imports are verified.
+See `Get-Help .\tests\Compatibility\Invoke-CompatibilityTests.ps1 -Full`
+for explicit application, reference and output options.
+
+## CI evidence
+
+Build publishes native and managed artifacts for the three CI platforms. Test
+selects the exact Build. Unit runs independently; the reference retrieval stage
+executes Compatibility test T001 with each native candidate's own `rngit`.
+The verified Linux bundle supplies the remaining Compatibility cases, the
+Python baseline and reference-dependent Integration cases. The upstream
+baseline runs its own Git helper. This is a seeded incremental fetch, not a
+full clone or publisher authentication. Failed retrieval stays a failed T001;
+cases that cannot run remain not run or unavailable. T001 does not establish
+all of C001's broader Git hosting and interaction claim, including push.
+
+The Test workflow provides per-test Compatibility and platform Unit/Integration
+summaries and retains detailed reports as artifacts. Missing or skipped
+evidence is not a pass. Results are tied to the tested commit, platform,
+reference revision and actual topology. See [Compatibility contracts](compatibility-contracts.md)
+for claim bounds and the reference-retrieval details.
+
+Automatic Test run names include the triggering Build run ID, so reporting can
+verify that the actual producer was a trusted main-branch Build rather than
+mistaking a pull-request run's default-branch workflow checkout for its source.
+
+Managed production coverage is reported independently for Unit and Integration
+and combined as a union of covered source points, not an average of percentages.
+It does not measure separately launched NativeAOT executables. Coverage reports
+indicate executed code, not that an advertised claim is fully met.

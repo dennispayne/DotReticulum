@@ -138,7 +138,7 @@ $outputs = @("run-id=$RunId", "commit=$commit", "attested=$($trusted.ToString().
 if ($requestTrigger) {
     $mesh = $request.cadence -ceq 'weekly-mesh'
     $filter = if ($mesh) {
-        'FullyQualifiedName~Parity8CompatibilityLiveTests|FullyQualifiedName~LiveMixedTransportTests|FullyQualifiedName~Parity4NativeTransportTests|FullyQualifiedName~PublishedPublicStreamsSustainBidirectionalByteExactDeliveryAcrossConstrainedLostFrames'
+        'FullyQualifiedName~MixedMeshRecoveryLiveTests|FullyQualifiedName~LiveMixedTransportTests|FullyQualifiedName~NativeTransportTests|FullyQualifiedName~PublishedPublicStreamsSustainBidirectionalByteExactDeliveryAcrossConstrainedLostFrames'
     } else { 'Category=Live' }
     $constrained = $mesh -or ($request.cadence -ceq 'manual' -and $request.full_integration)
     $outputs += @("full-integration=$($request.full_integration.ToString().ToLowerInvariant())",

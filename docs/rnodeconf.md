@@ -184,7 +184,7 @@ The physical Pester case is opt-in through `tests\Invoke-PesterTests.ps1` with `
 
 | Tests | What they show |
 |---|---|
-| `tests/DotReticulum.Applications.Tests/RnodeconfTests.cs`, `RnodeconfFirmwareTests.cs` | Reference command bytes, parsers, authorization, simulator workflows, firmware and cache failures, signing, recovery planning and process behavior. |
-| `tests\Pester\Parity7Device.Tests.ps1` | The separately authorized physical case described above. |
+| `tests/DotReticulum.Applications.Tests/DeviceConfiguration/RnodeconfTests.cs`, `RnodeconfFirmwareTests.cs` | Reference command bytes, parsers, authorization, simulator workflows, firmware and cache failures, signing, recovery planning and process behavior. |
+| `tests\Pester\ProcessIntegration\DeviceMaintenance.Tests.ps1` | The separately authorized physical case described above. |
 
 The capture adapter replaces sleeps and, for read-command capture, EEPROM parsing and response delivery. Reference vectors establish serialization and planning, not unmodified upstream serial behavior or physical operation. RF legality and operation, and broader device and platform recovery, remain unverified.

@@ -168,6 +168,6 @@ Bitrate, airtime and MTU values are configuration and scheduling estimates, not 
 
 ## Verification
 
-Routing, queue, receipt, MTU and tunnel behaviour is covered by the Core and Transport test suites, including `TransportRouterTests.cs`, `Parity4RoutingTests.cs`, `Parity4ReceiptTests.cs`, `Parity4LinkMtuTests.cs` and `Parity4TunnelTests.cs`. Deterministic differential tests exercise both branches of the tunnel restoration edge case.
+Routing, queue, receipt, MTU and tunnel behaviour is covered by the Core and Transport test suites, including `TransportRouterTests.cs`, `RoutingTests.cs`, `ReceiptTests.cs`, `LinkMtuTests.cs` and `TunnelTests.cs`. Deterministic differential tests exercise both branches of the tunnel restoration edge case.
 
 Flows between the actual pinned Python transport and a .NET transport exercise upgraded DATA, Channel and multipart resource traffic at **1,024** and **16,384** bytes, including selective Channel loss and recovery. These tests do not establish physical-radio behaviour or support for every bearer and platform; see [TODO.md](../TODO.md).

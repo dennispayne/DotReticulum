@@ -125,8 +125,8 @@ try {
         $start.ArgumentList.Add($argument)
     }
     if (!$Build) { $start.ArgumentList.Add('--no-build') }
-    $filter = 'FullyQualifiedName~Parity6AutoLiveTests'
-    if ($MulticastSmoke) { $filter += '|FullyQualifiedName~Parity6AutoMulticastTests' }
+    $filter = 'FullyQualifiedName~AutoLiveTests'
+    if ($MulticastSmoke) { $filter += '|FullyQualifiedName~AutoMulticastTests' }
     foreach ($argument in @('--filter', $filter, '--logger', 'trx;LogFileName=auto-live.trx', '--results-directory', $ResultsDirectory)) {
         $start.ArgumentList.Add($argument)
     }

@@ -128,8 +128,8 @@ The live EOF probe waits for the child to be ready before closing stdin, and req
 
 | Tests | What they show |
 |---|---|
-| `tests/DotReticulum.Applications.Tests/RnshTests.cs`, `RnshNativeTests.cs`, `RnshLiveTests.cs` | Protocol, process ownership, terminal behavior and live sessions with Python peers. |
-| `tests/DotReticulum.Applications.Tests/RnshDarwinTests.cs` | Actual-macOS controlling-terminal resize, literal argv, interrupt delivery, process-group teardown and delayed first read. These cases explicitly skip on other systems. |
+| `tests/DotReticulum.Applications.Tests/RemoteShell/RnshTests.cs`, `RnshNativeTests.cs`, `RnshLiveTests.cs` | Protocol, process ownership, terminal behavior and live sessions with Python peers. |
+| `tests/DotReticulum.Applications.Tests/RemoteShell/RnshDarwinTests.cs` | Actual-macOS controlling-terminal resize, literal argv, interrupt delivery, process-group teardown and delayed first read. These cases explicitly skip on other systems. |
 
 On Windows and Linux x64, native endpoint combinations and Python interoperability are exercised, including binary streams, resize, loss and retry, cancellation and recovery. Published NativeAOT terminal-hosted flows run on both systems. The terminal-mode restoration, endpoint-combination and published native terminal cases are also enabled for macOS, where a hosted run passed all 29 rnsh cases; that run's overall result failed for unrelated reasons. See the development history for run details.
 

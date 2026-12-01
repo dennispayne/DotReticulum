@@ -49,8 +49,8 @@ A standalone interface, used without a router, can receive a manual queue-depth 
 
 ## Verification
 
-- `Parity6BackboneSharedIngressTests` covers manager-scoped feedback, DATA queue rebinding, threshold boundaries and producer cleanup.
-- `Parity6BackboneTests` covers bearer flow-control behaviour.
+- `BackboneSharedIngressTests` covers manager-scoped feedback, DATA queue rebinding, threshold boundaries and producer cleanup.
+- `BackboneTests` covers bearer flow-control behaviour.
 - `tests\DotReticulum.Interfaces.Tests\GenerateParity6BackbonePipeVectors.py` executes pinned-source observations.
 
 These tests do not represent a live multi-router network.

@@ -222,6 +222,7 @@ public class RnsdAppTests : IDisposable
     {
         File.WriteAllText(Path.Combine(_dir, "config"), $"""
             [reticulum]
+              shared_instance_type = tcp
               shared_instance_port = {FreePort()}
               instance_control_port = {FreePort()}
             [logging]
@@ -253,6 +254,7 @@ public class RnsdAppTests : IDisposable
         File.WriteAllText(Path.Combine(_dir, "config"), $"""
             [reticulum]
               share_instance = yes
+              shared_instance_type = tcp
               shared_instance_port = {port}
             """);
         await using var existingOwner = await SharedInstanceSession.OpenAsync(new SharedInstanceOptions { InstancePort = port });

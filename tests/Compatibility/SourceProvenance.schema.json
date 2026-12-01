@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Test source provenance",
+  "description": "Data-only source.json written by the successful Select exact Build job for one Test run attempt.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "repository", "testRunId", "reportAttempt", "buildRunId", "testCommit"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "repository": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$" },
+    "testRunId": { "type": "integer", "minimum": 1 },
+    "reportAttempt": { "type": "integer", "minimum": 1 },
+    "buildRunId": { "type": "integer", "minimum": 1 },
+    "testCommit": { "type": "string", "pattern": "^[0-9a-f]{40}$" }
+  }
+}

@@ -463,13 +463,13 @@ yggdrasil = false
     $filter = if ($PublishedFeatureOnly) {
         'FullyQualifiedName~I2pNativeTests.PublishedProbeExchangesEncryptedDataAndValidatedProofsAcrossFreshAndPersistedProcesses'
     } elseif ($ReferenceRestartOnly) {
-        'FullyQualifiedName~Parity6I2pReferenceRecoveryTests'
+        'FullyQualifiedName~I2pReferenceRecoveryTests'
     } elseif ($NativeRestartOnly) {
-        'FullyQualifiedName~Parity6I2pLiveTests.ActualRouterNativeStreamsAreBidirectionalAndPersistAcrossBearerRestart'
+        'FullyQualifiedName~I2pLiveTests.ActualRouterNativeStreamsAreBidirectionalAndPersistAcrossBearerRestart'
     } elseif ($RunStreamTests) {
-        'FullyQualifiedName~Parity6I2pLiveTests'
+        'FullyQualifiedName~I2pLiveTests'
     } else {
-        'FullyQualifiedName~Parity6I2pLiveTests.ActualRouterSamDestinationPersistenceWithoutOverlay'
+        'FullyQualifiedName~I2pLiveTests.ActualRouterSamDestinationPersistenceWithoutOverlay'
     }
     $arguments = if ([string]::IsNullOrWhiteSpace($TestAssemblyPath)) {
         $project = if ($PublishedFeatureOnly) { 'DotReticulum.Applications.Tests' } else { 'DotReticulum.Interfaces.Tests' }

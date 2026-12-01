@@ -51,15 +51,17 @@ jobs:
           $run = Invoke-GitHub "repos/$repo/actions/runs/$env:TEST_RUN_ID" $null
           if ($run.path -cne '.github/workflows/test.yml' -or $run.conclusion -ne 'success' -or
               $run.event -ne 'workflow_run' -or $run.head_branch -ne 'main' -or
-              $run.display_title -cnotmatch '^Test / Build / (?<source>[0-9a-f]{40})$' -or
+              $run.display_title -cnotmatch '^Test / Build / (?<source>[0-9a-f]{40})(?: / (?<producer>[1-9][0-9]*))?$' -or
               $run.head_repository.full_name -cne $repo -or $run.repository.full_name -cne $repo) {
             throw 'Badge publication requires a successful automatic main Test.'
           }
           $sourceCommit = $Matches.source
+          $producerId = $Matches.producer
           $builds = Invoke-GitHub "repos/$repo/actions/workflows/build.yml/runs?head_sha=$sourceCommit&branch=main&status=success&per_page=100" $null
           if (!@($builds.workflow_runs | Where-Object {
               $_.head_sha -ceq $sourceCommit -and $_.head_repository.full_name -ceq $repo -and
-              $_.head_branch -eq 'main' -and $_.event -in 'push', 'workflow_dispatch'
+              $_.head_branch -eq 'main' -and $_.event -in 'push', 'workflow_dispatch' -and
+              (!$producerId -or [string]$_.id -ceq $producerId)
           }).Count) { throw 'Test does not identify a successful trusted main Build.' }
           $artifacts = Invoke-GitHub "repos/$repo/actions/runs/$($run.id)/artifacts?per_page=100" $null
           $summary = @($artifacts.artifacts | Where-Object { $_.name -match '^test-summary-\d+$' -and !$_.expired } |

@@ -2,6 +2,71 @@
 
 Historical reference only: this file records milestone outcomes and verification evidence; active work is tracked in [TODO.md](../TODO.md), the original roadmap snapshot is [docs/archive/plan.md](../docs/archive/plan.md), and current-state documentation lives in `README.md` and `docs/`. Historical completion does not imply full Reticulum parity.
 
+## Test navigation and staged reference retrieval
+
+The test reorganization groups C# tests by feature within their existing
+projects and PowerShell process, tooling and support scripts into separate
+directories. Phase-based class and Pester suite names were replaced without
+changing reference generators or fixture provenance. The 42 shared
+Compatibility IDs, claim associations and source locations match the
+pre-change discovery. T001 still exercises candidate-owned seeded retrieval;
+its standalone stage supplies the Linux reference bundle to the upstream
+baseline and reference-dependent jobs. The Git claim is broader than this
+bounded fetch and remains unproven in full.
+
+On Windows, `dotnet build DotReticulum.slnx -c Release --nologo -v quiet`
+passed with no warnings. `dotnet test DotReticulum.slnx -c Release --no-build
+--nologo -v normal` passed 1,918 and skipped 97; live xUnit tests were disabled.
+An earlier run concurrent with a separate upstream suite hit the previously
+observed intermittent `ServiceFlagOutsideScmKeepsFileLoggingAndGracefulStop`
+failure; its isolated rerun and the subsequent full run passed.
+
+The hosted Linux `WindowsService_FailsStartupWhenAnotherInstanceOwnsSharedEndpoint`
+failure in Test run `46533291387` resulted from configuring a TCP port while
+Linux defaulted to a Unix shared socket. Both simulated service configurations
+now explicitly select TCP. Windows focused simulation tests passed; the Linux
+fix still requires hosted verification. A separate native contract Integration
+run passed 74, skipped 2 and left 75 discovered cases not run, including
+reference-filtered cases without Python. On Pester 5.7.1, an intentionally
+invalid gateway produced a genuine T001 failure and left all 41 other
+discovered cases not run.
+
+With the previously fetched, import-verified RNS 1.5.7 checkout and Python
+environment at
+`C:\Users\dennis\.copilot\session-state\460eab2a-5040-44db-a926-f59d9697cf68\files\rngit-diag-verified-fresh`,
+the following Windows process/tooling run passed 221 tests and skipped 3:
+
+```powershell
+$base = 'C:\Users\dennis\.copilot\session-state\460eab2a-5040-44db-a926-f59d9697cf68\files\rngit-diag-verified-fresh'
+pwsh -NoProfile -File tests\Invoke-PesterTests.ps1 -Application artifacts\builds\completed-frame-aot\DotReticulum.Applications.exe -Python (Join-Path $base 'venv\Scripts\python.exe') -Upstream (Join-Path $base 'upstream')
+```
+
+The first full run exposed an incorrect harness expectation: the upstream
+Channel CLI case explicitly skips on Windows because it requires POSIX. The
+harness now checks that exact skip alongside the intentionally unrequested
+retrieval skip; its focused upstream-only rerun passed. This is local Windows
+evidence, not hosted cross-platform acceptance.
+
+Claims rendering and trusted post-Test publication now validate the exact
+triggering Build, test-source checkout, candidate report definitions and
+per-result job attempts. The renderer keeps uncovered claims and unavailable,
+not-run, skipped and failed outcomes distinct. An absent source-provenance
+artifact produces the complete claim inventory with unavailable results;
+malformed or inconsistent evidence fails publication. A later Test for an
+older source commit cannot replace a newer snapshot.
+
+On Windows, `pwsh -NoProfile -File tests\Invoke-PesterTests.ps1 -ToolingOnly`
+with Pester 6.2.0 passed 176 and skipped 6. With isolated Pester 5.7.1 and
+the built-in PowerShell modules, the same suite passed 175 and skipped 7;
+the additional skip was the installed analyzer unavailable in that isolated
+module path. The first 5.7.1 run exposed renderer fixture setup scoped
+incorrectly when nested in the tooling container; after moving it to its
+own Describe setup, the full run passed. `pwsh -NoProfile -File
+tools\Invoke-PowerShellAnalysis.ps1` analyzed 80 tracked PowerShell files
+with zero findings. Badge producer regressions exercise both legacy and
+exact-Build titles, PR rejection, mismatched producers and unsuccessful Tests.
+Hosted publication and Linux SCM verification remain pending.
+
 ## Path-request ingress accounting
 
 On Windows, the pinned RNS 1.5.7 checkout

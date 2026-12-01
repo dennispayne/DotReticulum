@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DotReticulum Compatibility claims publisher metadata",
+  "description": "Trusted publisher input for New-ClaimsDocument.ps1. Each test result identifies its actual job and job attempt; each candidate report is tied to its SHA-256.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "repository", "testCommit", "referencePin", "testRunId", "testRunAttempt", "candidates"],
+  "properties": {
+    "schemaVersion": { "const": 2 },
+    "repository": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$" },
+    "testCommit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "referencePin": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "testRunId": { "type": "integer", "minimum": 1 },
+    "testRunAttempt": { "type": "integer", "minimum": 1 },
+    "candidates": {
+      "type": "object",
+      "additionalProperties": false,
+      "propertyNames": { "enum": ["Upstream", "Linux", "macOS", "Windows"] },
+      "patternProperties": {
+        "^(Upstream|Linux|macOS|Windows)$": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["reportSha256", "results"],
+          "properties": {
+            "reportSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+            "results": {
+              "type": "object",
+              "propertyNames": { "pattern": "^T[0-9]{3,}$" },
+              "patternProperties": {
+                "^T[0-9]{3,}$": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["jobId", "attempt", "jobName", "evidenceUrl"],
+                  "properties": {
+                    "jobId": { "type": "integer", "minimum": 1 },
+                    "attempt": { "type": "integer", "minimum": 1 },
+                    "jobName": { "type": "string", "minLength": 1 },
+                    "evidenceUrl": {
+                      "type": "string",
+                      "format": "uri",
+                      "pattern": "^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/actions/runs/[1-9][0-9]*/job/[1-9][0-9]*/?$"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

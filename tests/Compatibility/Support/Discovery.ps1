@@ -9,8 +9,7 @@ function New-CompatibilityConfiguration {
     param([hashtable] $Context)
     $configuration = New-PesterConfiguration
     $claims = Join-Path $PSScriptRoot '..\Claims'
-    $files = @(Get-ChildItem -LiteralPath $claims -Filter '*.Tests.ps1' -File | Sort-Object `
-        @{ Expression = { if ($_.Name -eq 'GitRetrieval.Tests.ps1') { 0 } else { 1 } } }, Name)
+    $files = @(Get-ChildItem -LiteralPath $claims -Filter '*.Tests.ps1' -File | Sort-Object Name)
     if (!$files.Count) { throw 'No compatibility test files were found.' }
     $configuration.Run.Container = @(
         foreach ($file in $files) {

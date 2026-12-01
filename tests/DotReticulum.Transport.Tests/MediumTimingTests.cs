@@ -50,7 +50,7 @@ public sealed class MediumTimingTests
     [Fact]
     public async Task PendingLinkRequestStartsOutboundActivityBeforeAnyHandshake()
     {
-        var clock = new Parity4LinkMtuTests.Clock();
+        var clock = new LinkMtuTests.Clock();
         await using var manager = new PacketInterfaceManager([new Probe(1200, true)]);
         await manager.StartAsync();
         await using var router = new TransportRouter(manager, new TransportRouterOptions { TimeProvider = clock });
