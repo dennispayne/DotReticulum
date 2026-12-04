@@ -45,11 +45,8 @@ Reference artifact directory. Must be fresh when FetchReference is enabled;
 the upstream Git baseline uses the existing reference-provenance.json in this directory.
 Preparation defaults to the reference subdirectory of OutputDirectory.
 .PARAMETER Gateway
-Reticulum TCP gateway hostname or IPv4 address for hosted reference retrieval.
-Defaults to rmap.world.
-.PARAMETER AdditionalGateway
-Second TCP gateway for hosted reference retrieval, using port 4242.
-Defaults to node.reticulumnet.nl; pass an empty string to use only Gateway.
+Reticulum TCP gateway hostnames or IPv4 addresses for hosted reference retrieval,
+using port 4242. Defaults to rmap.world and node.reticulumnet.nl.
 .PARAMETER Prepare
 Publishes the native candidate when Application is omitted, enables FetchReference
 and chooses fresh results/reference directories when omitted. Runs automatically
@@ -62,6 +59,8 @@ write individual Pester reports for an explicit CI handoff.
 .\Invoke-CompatibilityTests.ps1
 .EXAMPLE
 .\Invoke-CompatibilityTests.ps1 -Prepare -Gateway my.gateway.example
+.EXAMPLE
+.\Invoke-CompatibilityTests.ps1 -Prepare -Gateway 'first.example','second.example'
 .EXAMPLE
 .\Invoke-CompatibilityTests.ps1 -Python C:\Reference\venv\Scripts\python.exe -Upstream C:\Reference\upstream
 #>
@@ -76,8 +75,7 @@ param(
     [ValidateSet('Both', 'DotReticulum', 'Upstream')] [string] $Implementation = 'Both',
     [switch] $FetchReference,
     [string] $ReferenceDirectory,
-    [string] $Gateway = 'rmap.world',
-    [AllowEmptyString()] [string] $AdditionalGateway = 'node.reticulumnet.nl',
+    [ValidateNotNullOrEmpty()] [string[]] $Gateway = @('rmap.world', 'node.reticulumnet.nl'),
     [switch] $Prepare,
     [ValidateSet('All', 'Retrieval', 'Remaining')] [string] $Stage = 'All'
 )
@@ -126,7 +124,6 @@ foreach ($candidate in $implementations) {
         Application = $native; Python = $Python; Upstream = $Upstream; Revision = $revision
         OutputDirectory = $directory; Implementation = $candidate; ReferenceDirectory = $referenceRoot
         FetchReference = ($FetchReference -and $candidate -eq 'DotReticulum'); Gateway = $Gateway
-        AdditionalGateway = $AdditionalGateway
     }
     $null = Get-CompatibilityDiscovery $context
     $file = if ($candidate -eq 'Upstream') { 'upstream.json' } else { 'compatibility.json' }

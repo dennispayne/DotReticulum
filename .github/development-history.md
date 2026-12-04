@@ -44,6 +44,23 @@ The YAML parses, the four reference gateway/diagnostics Pester cases and all
 78 BuildArtifacts tooling cases passed locally. Hosted upload of the config
 remains unverified until this workflow change runs.
 
+The Compatibility runner and standalone reference retrieval now accept one or
+more hostnames through `-Gateway`; `-AdditionalGateway` was removed. The
+Compatibility default remains both public gateways and the standalone default
+remains RMAP only. A single explicit gateway replaces the default list. Gateway
+order, ports and the legacy first-gateway provenance field are preserved;
+empty, invalid and duplicate entries are rejected. The workflow now relies on
+the single Compatibility default rather than specifying one hostname separately.
+
+On Windows, the Compatibility harness with the existing native executable and
+verified Python environment passed 24 cases, including a staged runner check
+that rejects an invalid second gateway before retrieval. The five gateway cases
+also passed with Pester 5.7.1. `pwsh -NoProfile -File
+tests\Invoke-PesterTests.ps1 -ToolingOnly` passed 206 and skipped 6 with Pester
+6.2.0; `pwsh -NoProfile -File tools\Invoke-PowerShellAnalysis.ps1` found no
+issues. Gateway help and examples were verified with `Get-Help -Full`. This
+does not establish a successful hosted retrieval.
+
 ## Release CI gate
 
 The Release workflow now requires the latest trusted main Build and Static

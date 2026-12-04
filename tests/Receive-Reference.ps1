@@ -20,10 +20,8 @@ Python reference revision. Defaults to the canonical compatibility pin and must 
 .PARAMETER Directory
 Fresh destination for the fetched repository, bundle, configuration and provenance.
 .PARAMETER Gateway
-Reticulum TCP gateway hostname or IPv4 address.
+Reticulum TCP gateway hostnames or IPv4 addresses, using the same port.
 Defaults to rmap.world.
-.PARAMETER AdditionalGateway
-Optional second TCP gateway hostname or IPv4 address, using the same port.
 .PARAMETER Port
 Gateway TCP port, from 1 through 65535. Defaults to 4242.
 .PARAMETER TimeoutSeconds
@@ -31,6 +29,8 @@ Timeout for Git subprocesses and the Reticulum fetch, from 1 through 3600 second
 Defaults to 900; native fetch process cleanup is allowed an additional 30 seconds.
 .EXAMPLE
 .\Receive-Reference.ps1 -Application ..\artifacts\native\DotReticulum.Applications.exe -Directory ..\TestResults\reference-fetch
+.EXAMPLE
+.\Receive-Reference.ps1 -Application ..\artifacts\native\DotReticulum.Applications.exe -Directory ..\TestResults\reference-fetch -Gateway 'first.example','second.example'
 #>
 [CmdletBinding()]
 param(
@@ -39,8 +39,7 @@ param(
     [Parameter(Mandatory, ParameterSetName = 'Python')] [string] $Upstream,
     [Parameter(ParameterSetName = 'Python')] [string] $Revision,
     [Parameter(Mandatory)] [string] $Directory,
-    [string] $Gateway = 'rmap.world',
-    [AllowEmptyString()] [string] $AdditionalGateway = '',
+    [ValidateNotNullOrEmpty()] [string[]] $Gateway = @('rmap.world'),
     [ValidateRange(1, 65535)] [int] $Port = 4242,
     [ValidateRange(1, 3600)] [int] $TimeoutSeconds = 900
 )
@@ -48,7 +47,7 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Pester\Support\TestProcess.ps1')
 . (Join-Path $PSScriptRoot 'Compatibility\Support\Reference.ps1')
-$network = New-ReferenceGatewayConfiguration -Gateway $Gateway -AdditionalGateway $AdditionalGateway -Port $Port
+$network = New-ReferenceGatewayConfiguration -Gateway $Gateway -Port $Port
 if (Test-Path -LiteralPath $Directory) { throw 'Fetch directory must be fresh.' }
 $pin = Get-CompatibilityReferenceRevision
 if (!$Revision) { $Revision = $pin }
@@ -165,7 +164,7 @@ $bundle = Join-Path $root 'reference.bundle'
 $null = Invoke-Git @('--git-dir', $repository, 'bundle', 'create', $bundle, '--all')
 [ordered]@{
     url = $url
-    gateway = $Gateway
+    gateway = $Gateway[0]
     gateways = $network.Gateways
     seed = $seed
     seedSource = 'GitHub comparison mirror; only history through the parent of the pin'

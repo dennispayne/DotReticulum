@@ -17,12 +17,11 @@ Describe 'Git over Reticulum reference retrieval' {
             Initialize-CompatibilityCandidate $Context
             $evidenceDirectory = Join-Path $Context.OutputDirectory 'upstream-retrieval'
             & (Join-Path $PSScriptRoot '..\..\Receive-Reference.ps1') -Python $Context.Python -Upstream $Context.Upstream `
-                -Revision $Context.Revision -Directory $evidenceDirectory -Gateway $Context.Gateway `
-                -AdditionalGateway $Context.AdditionalGateway
+                -Revision $Context.Revision -Directory $evidenceDirectory -Gateway $Context.Gateway
         }
         elseif ($Context.FetchReference) {
             & (Join-Path $PSScriptRoot '..\..\Receive-Reference.ps1') -Application $Context.Application `
-                -Directory $evidenceDirectory -Gateway $Context.Gateway -AdditionalGateway $Context.AdditionalGateway
+                -Directory $evidenceDirectory -Gateway $Context.Gateway
         }
         $evidence = Get-Content -LiteralPath (Join-Path $evidenceDirectory 'reference-provenance.json') -Raw | ConvertFrom-Json
         $canonical = Get-Content -LiteralPath (Join-Path $Context.ReferenceDirectory 'reference-provenance.json') -Raw | ConvertFrom-Json
@@ -31,7 +30,6 @@ Describe 'Git over Reticulum reference retrieval' {
         $evidence.pinInitiallyMissing | Should -BeTrue
         $evidence.networkBundleBytes | Should -BeGreaterThan 0
         $expectedGateways = @($Context.Gateway)
-        if ($Context.AdditionalGateway) { $expectedGateways += $Context.AdditionalGateway }
         foreach ($retrieval in $evidence, $canonical) {
             @($retrieval.gateways).Count | Should -Be $expectedGateways.Count
             for ($index = 0; $index -lt $expectedGateways.Count; $index++) {

@@ -105,26 +105,48 @@ Describe 'Compatibility harness' {
         }
 
         It 'configures each gateway as a separate TCP interface and records its port' {
-            $network = New-ReferenceGatewayConfiguration -Gateway 'first.example' -AdditionalGateway 'second.example' -Port 4242
-            @($network.Gateways).Count | Should -Be 2
+            $network = New-ReferenceGatewayConfiguration -Gateway 'first.example', 'second.example', 'third.example' -Port 4242
+            @($network.Gateways).Count | Should -Be 3
             $network.Gateways[0].host | Should -BeExactly 'first.example'
             $network.Gateways[1].host | Should -BeExactly 'second.example'
+            $network.Gateways[2].host | Should -BeExactly 'third.example'
             @($network.Gateways | Where-Object port -NE 4242).Count | Should -Be 0
             $network.Configuration | Should -Match '(?m)^  \[\[CI gateway 1\]\]$'
             $network.Configuration | Should -Match '(?m)^    target_host = first\.example$'
             $network.Configuration | Should -Match '(?m)^  \[\[CI gateway 2\]\]$'
             $network.Configuration | Should -Match '(?m)^    target_host = second\.example$'
-            ([regex]::Matches($network.Configuration, '(?m)^    type = TCPClientInterface$')).Count | Should -Be 2
+            $network.Configuration | Should -Match '(?m)^  \[\[CI gateway 3\]\]$'
+            $network.Configuration | Should -Match '(?m)^    target_host = third\.example$'
+            ([regex]::Matches($network.Configuration, '(?m)^    type = TCPClientInterface$')).Count | Should -Be 3
         }
 
         It 'allows a single gateway and rejects malformed or duplicate gateways' {
-            $network = New-ReferenceGatewayConfiguration -Gateway 'first.example' -AdditionalGateway ''
+            $network = New-ReferenceGatewayConfiguration -Gateway 'first.example'
             @($network.Gateways).Count | Should -Be 1
             $network.Configuration | Should -Not -Match 'CI gateway 2'
-            { New-ReferenceGatewayConfiguration -Gateway 'first.example' -AdditionalGateway 'bad/gateway' } |
+            { New-ReferenceGatewayConfiguration -Gateway 'first.example', 'bad/gateway' } |
                 Should -Throw '*Gateway must be a DNS hostname or IPv4 address*'
-            { New-ReferenceGatewayConfiguration -Gateway 'first.example' -AdditionalGateway 'FIRST.EXAMPLE' } |
+            { New-ReferenceGatewayConfiguration -Gateway 'first.example', 'second.example', 'FIRST.EXAMPLE' } |
                 Should -Throw '*gateways must be distinct*'
+            { New-ReferenceGatewayConfiguration -Gateway @() } | Should -Throw
+            { New-ReferenceGatewayConfiguration -Gateway 'first.example', '' } | Should -Throw
+        }
+
+        It 'forwards every gateway through the staged runner to retrieval validation' {
+            $application = Join-Path $TestDrive 'candidate'
+            'fixture' | Set-Content -LiteralPath $application
+            $directory = Join-Path $harnessWork 'multiple-gateways'
+            $reference = Join-Path $harnessWork 'multiple-gateways-reference'
+            $quote = { param($value) "'" + $value.Replace("'", "''") + "'" }
+            $command = "& $(& $quote $harnessRunner) -Application $(& $quote $application) " +
+                "-Implementation DotReticulum -FetchReference -ReferenceDirectory $(& $quote $reference) " +
+                "-Gateway @('first.example','bad/gateway') -OutputDirectory $(& $quote $directory) -Stage Retrieval -NoJobSummary"
+            $result = Invoke-TestProcess pwsh @('-NoProfile', '-Command', $command)
+            $result.Code | Should -Be 1
+            ($result.Output + $result.Error) | Should -Match 'Gateway must be a DNS hostname or IPv4 address'
+            $rows = @(Get-Content -LiteralPath (Join-Path $directory 'compatibility.json') -Raw | ConvertFrom-Json)
+            ($rows | Where-Object Id -EQ T001).Result | Should -BeExactly Failed
+            $reference | Should -Not -Exist
         }
 
         It 'hides routine route chatter on success while retaining complete diagnostics and warnings' {

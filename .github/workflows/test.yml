@@ -149,7 +149,7 @@ jobs:
         run: ./tests/Install-Pester.ps1
 
       - name: Execute T001 with this native candidate
-        run: ./tests/Compatibility/Invoke-CompatibilityTests.ps1 -Application $env:DOTRETICULUM_NATIVE_EXE -Implementation DotReticulum -FetchReference -ReferenceDirectory "$env:RUNNER_TEMP/candidate-reference" -Gateway rmap.world -Stage Retrieval -Label '${{ matrix.rid }}' -NoJobSummary
+        run: ./tests/Compatibility/Invoke-CompatibilityTests.ps1 -Application $env:DOTRETICULUM_NATIVE_EXE -Implementation DotReticulum -FetchReference -ReferenceDirectory "$env:RUNNER_TEMP/candidate-reference" -Stage Retrieval -Label '${{ matrix.rid }}' -NoJobSummary
 
       - name: Retain native reference fetch diagnostics
         if: ${{ !cancelled() }}

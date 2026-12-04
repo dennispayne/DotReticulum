@@ -25,27 +25,23 @@ function Write-ReferenceFetchDiagnostics {
 
 function New-ReferenceGatewayConfiguration {
     param(
-        [Parameter(Mandatory)] [string] $Gateway,
-        [AllowEmptyString()] [string] $AdditionalGateway = '',
+        [Parameter(Mandatory)] [ValidateNotNullOrEmpty()] [string[]] $Gateway,
         [ValidateRange(1, 65535)] [int] $Port = 4242
     )
-    $gateways = @($Gateway)
-    if ($AdditionalGateway) { $gateways += $AdditionalGateway }
-    foreach ($hostName in $gateways) {
+    $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($hostName in $Gateway) {
         if ($hostName -notmatch '^[a-zA-Z0-9.-]+$') {
             throw 'Gateway must be a DNS hostname or IPv4 address.'
         }
-    }
-    if ($gateways.Count -eq 2 -and $gateways[0] -ieq $gateways[1]) {
-        throw 'Reference gateways must be distinct.'
+        if (!$seen.Add($hostName)) { throw 'Reference gateways must be distinct.' }
     }
     $lines = @('[reticulum]', 'share_instance = no', 'enable_transport = no', '[interfaces]')
-    for ($index = 0; $index -lt $gateways.Count; $index++) {
+    for ($index = 0; $index -lt $Gateway.Count; $index++) {
         $lines += "  [[CI gateway $($index + 1)]]", '    type = TCPClientInterface',
-            '    enabled = yes', "    target_host = $($gateways[$index])", "    target_port = $Port"
+            '    enabled = yes', "    target_host = $($Gateway[$index])", "    target_port = $Port"
     }
     [pscustomobject]@{
         Configuration = ($lines -join "`n") + "`n"
-        Gateways = @($gateways | ForEach-Object { [pscustomobject]@{ host = $_; port = $Port } })
+        Gateways = @($Gateway | ForEach-Object { [pscustomobject]@{ host = $_; port = $Port } })
     }
 }
