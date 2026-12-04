@@ -9,17 +9,15 @@ function Write-ReferenceFetchDiagnostics {
     param(
         [AllowEmptyString()] [string] $Output,
         [AllowEmptyString()] [string] $ErrorOutput,
-        [Parameter(Mandatory)] [string] $Directory,
-        [switch] $Succeeded
+        [Parameter(Mandatory)] [string] $Directory
     )
     $Output | Set-Content -LiteralPath (Join-Path $Directory 'native-fetch-stdout.txt') -Encoding utf8 -NoNewline
     $ErrorOutput | Set-Content -LiteralPath (Join-Path $Directory 'native-fetch-stderr.txt') -Encoding utf8 -NoNewline
     foreach ($text in $Output, $ErrorOutput) {
         $lines = @($text -split '\r?\n' | Where-Object {
-            $_ -and (!$Succeeded -or (
+            $_ -and
                 $_ -cnotmatch '^Path request for [0-9a-f]{32} on .+$' -and
                 $_ -cnotmatch '^Destination [0-9a-f]{32} is now [0-9]+ hops? away on .+$'
-            ))
         })
         if ($lines.Count) { Write-Host ($lines -join "`n") }
     }

@@ -151,6 +151,18 @@ jobs:
       - name: Execute T001 with this native candidate
         run: ./tests/Compatibility/Invoke-CompatibilityTests.ps1 -Application $env:DOTRETICULUM_NATIVE_EXE -Implementation DotReticulum -FetchReference -ReferenceDirectory "$env:RUNNER_TEMP/candidate-reference" -Gateway rmap.world -Stage Retrieval -Label '${{ matrix.rid }}' -NoJobSummary
 
+      - name: Retain native reference fetch diagnostics
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reference-fetch-diagnostics-${{ matrix.rid }}-${{ needs.source.outputs.report-attempt }}
+          path: |
+            ${{ runner.temp }}/candidate-reference/native-fetch-stdout.txt
+            ${{ runner.temp }}/candidate-reference/native-fetch-stderr.txt
+          if-no-files-found: warn
+          retention-days: 14
+          overwrite: true
+
       - name: Retain the canonical candidate-fetched source
         if: ${{ !cancelled() && matrix.rid == 'linux-x64' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

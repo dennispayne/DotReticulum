@@ -2,6 +2,20 @@
 
 Historical reference only: this file records milestone outcomes and verification evidence; active work is tracked in [TODO.md](../TODO.md), the original roadmap snapshot is [docs/archive/plan.md](../docs/archive/plan.md), and current-state documentation lives in `README.md` and `docs/`. Historical completion does not imply full Reticulum parity.
 
+## Reference retrieval console diagnostics
+
+Native reference retrieval now suppresses routine destination and path-request
+messages on failure as well as success. Other output and failures remain
+visible; complete stdout and stderr are saved and uploaded separately for each
+CI candidate. Hosted artifact upload has not yet been verified.
+
+On Windows, the four reference gateway and diagnostics cases passed with
+Pester 5.7.1; the full compatibility harness passed 17 and skipped 6 with
+Pester 6.2.0. `pwsh -NoProfile -File tools\Invoke-PowerShellAnalysis.ps1`
+analyzed 82 files with zero findings. The requested Release baseline build
+could not start because the pinned .NET SDK 10.0.402 is not installed; the
+installed 10.0.303 does not satisfy `global.json`. No production code changed.
+
 ## Release CI gate
 
 The Release workflow now requires the latest trusted main Build and Static

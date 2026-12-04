@@ -80,8 +80,7 @@ if ($Application) {
     $fetch = Invoke-TestProcess $applicationPath @('rngit', 'fetch', $url, $repository,
         '--config', $config, '--timeout', "$TimeoutSeconds", '--single-branch') -TimeoutSeconds ($TimeoutSeconds + 30)
     $bundleMatch = [regex]::Match($fetch.Output, 'Received (\d+) bundle bytes over Reticulum')
-    Write-ReferenceFetchDiagnostics -Output $fetch.Output -ErrorOutput $fetch.Error -Directory $root `
-        -Succeeded:($fetch.Code -eq 0 -and $bundleMatch.Success -and [long]$bundleMatch.Groups[1].Value -gt 0)
+    Write-ReferenceFetchDiagnostics -Output $fetch.Output -ErrorOutput $fetch.Error -Directory $root
     if ($fetch.Code -ne 0) { throw "Native rngit fetch failed with exit $($fetch.Code)." }
     if (!$bundleMatch.Success) {
         throw 'Native rngit did not report received bundle bytes.'

@@ -138,7 +138,7 @@ Describe 'Compatibility harness' {
                 'A real warning'
             ) -join "`n"
             $visible = (Write-ReferenceFetchDiagnostics -Output $stdout -ErrorOutput $stderr `
-                -Directory $directory -Succeeded 6>&1 | Out-String)
+                -Directory $directory 6>&1 | Out-String)
             $visible | Should -Match 'Received 42 bundle bytes'
             $visible | Should -Match 'A real warning'
             $visible | Should -Not -Match 'Path request for|hops away'
@@ -146,12 +146,17 @@ Describe 'Compatibility harness' {
                 Should -BeExactly $stderr
         }
 
-        It 'keeps routing diagnostics visible on retrieval failure' {
+        It 'hides routine route chatter on failure while retaining errors and complete diagnostics' {
             $directory = Join-Path $TestDrive 'failed-fetch'
             $null = New-Item -ItemType Directory -Path $directory
-            $stderr = "Path request for $('a' * 32) on TcpClientPacketInterface"
-            $visible = (Write-ReferenceFetchDiagnostics -Output '' -ErrorOutput $stderr -Directory $directory 6>&1 | Out-String)
-            $visible | Should -Match 'Path request for'
+            $stdout = "Destination $('b' * 32) is now 1 hop away on TcpClientPacketInterface`nFetch failed"
+            $stderr = "Path request for $('a' * 32) on TcpClientPacketInterface`nUnable to establish link"
+            $visible = (Write-ReferenceFetchDiagnostics -Output $stdout -ErrorOutput $stderr -Directory $directory 6>&1 | Out-String)
+            $visible | Should -Not -Match 'Path request for|hop away'
+            $visible | Should -Match 'Fetch failed'
+            $visible | Should -Match 'Unable to establish link'
+            (Get-Content -LiteralPath (Join-Path $directory 'native-fetch-stdout.txt') -Raw) | Should -BeExactly $stdout
+            (Get-Content -LiteralPath (Join-Path $directory 'native-fetch-stderr.txt') -Raw) | Should -BeExactly $stderr
         }
     }
 
