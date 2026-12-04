@@ -20,7 +20,18 @@ After the SDK update to 10.0.404, `dotnet build DotReticulum.slnx -c Release`
 passed with zero warnings, `dotnet test DotReticulum.slnx -c Release --no-build`
 passed 1,918 and skipped 97, and `pwsh -NoProfile -File
 tests\Invoke-PesterTests.ps1 -ToolingOnly` passed 205 and skipped 6. These
-are local Windows results; the hosted artifact upload remains unverified.
+are local Windows results; the hosted artifact upload was not yet verified.
+
+For commit `1011aa10b668169a1e00c39a92b8131fb6569e21`, hosted Build
+`47383341697` and Static analysis `47383341765` passed. Test `47384947142`
+failed: all three T001 candidates could not establish the hosted reference
+link, leaving upstream and reference-dependent integration unavailable. All
+three Unit jobs passed. Windows contract integration also failed the
+independent `RESOURCE-SPOOL-001` file transfer; its cause is not established.
+All three retrieval consoles omitted the routine routing lines while retaining
+the link failure. The three diagnostics artifacts were uploaded; the downloaded
+Windows stderr retained 101 routine routing lines. Claims `47387746244`
+published the actual outcomes.
 
 ## Release CI gate
 
