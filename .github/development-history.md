@@ -16,6 +16,12 @@ analyzed 82 files with zero findings. The requested Release baseline build
 could not start because the pinned .NET SDK 10.0.402 is not installed; the
 installed 10.0.303 does not satisfy `global.json`. No production code changed.
 
+After the SDK update to 10.0.404, `dotnet build DotReticulum.slnx -c Release`
+passed with zero warnings, `dotnet test DotReticulum.slnx -c Release --no-build`
+passed 1,918 and skipped 97, and `pwsh -NoProfile -File
+tests\Invoke-PesterTests.ps1 -ToolingOnly` passed 205 and skipped 6. These
+are local Windows results; the hosted artifact upload remains unverified.
+
 ## Release CI gate
 
 The Release workflow now requires the latest trusted main Build and Static
