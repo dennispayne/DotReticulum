@@ -159,6 +159,7 @@ jobs:
           path: |
             ${{ runner.temp }}/candidate-reference/native-fetch-stdout.txt
             ${{ runner.temp }}/candidate-reference/native-fetch-stderr.txt
+            ${{ runner.temp }}/candidate-reference/config/config
           if-no-files-found: warn
           retention-days: 14
           overwrite: true

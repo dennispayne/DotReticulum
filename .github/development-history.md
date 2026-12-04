@@ -33,6 +33,17 @@ the link failure. The three diagnostics artifacts were uploaded; the downloaded
 Windows stderr retained 101 routine routing lines. Claims `47387746244`
 published the actual outcomes.
 
+On Windows, sequential local controls with the same two gateways also failed
+link establishment: an existing native executable and the verified RNS 1.5.7
+Python Git helper both resolved the destination but could not establish a
+link. This does not identify the failing relay or endpoint.
+
+The retrieval diagnostics artifact now also includes only the generated
+`config/config` file, not the remaining runtime configuration directory.
+The YAML parses, the four reference gateway/diagnostics Pester cases and all
+78 BuildArtifacts tooling cases passed locally. Hosted upload of the config
+remains unverified until this workflow change runs.
+
 ## Release CI gate
 
 The Release workflow now requires the latest trusted main Build and Static
