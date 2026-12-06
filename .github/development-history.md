@@ -2,6 +2,38 @@
 
 Historical reference only: this file records milestone outcomes and verification evidence; active work is tracked in [TODO.md](../TODO.md), the original roadmap snapshot is [docs/archive/plan.md](../docs/archive/plan.md), and current-state documentation lives in `README.md` and `docs/`. Historical completion does not imply full Reticulum parity.
 
+## Hosted reference link controls, 2026-12-06
+
+On Windows, three matched pairs of fresh native and pinned Python retrieval
+clients used both configured public gateways, RMAP alone, and ReticulumNet
+alone, respectively. Each pair started concurrently; the single-gateway pairs
+also ran concurrently with each other. All six resolved the hosted destination but
+failed to establish a link before listing Git refs. The native logs reported
+seven hops for the combined and RMAP-only controls and eight for ReticulumNet
+alone. Both gateways are connected to the public Reticulum network; these
+trials do not establish independent routes or identify the failure location.
+
+The native client was freshly published from `49f421c` for `win-x64` with AOT
+and trimming warnings treated as errors; SHA-256
+`c940fc5375e971f742673b0eb761933fba023e3a773d1c78aaeb021200f53761`.
+The isolated Python environment verified RNS 1.5.7 at pinned commit
+`a29bfb51c468945c96a1ee22cae0114e993e2391`, including the imported module
+path. Each invocation used `tests\Receive-Reference.ps1` with a fresh
+directory, `-TimeoutSeconds 180`, and the corresponding `-Gateway` array.
+The Python adapter observes bundle size; it does not change link behavior.
+Controls used the same gateway settings but independent node state and
+concurrent traffic, not identical routes or a synchronized handshake.
+
+Against a separate pinned Python rngit server on loopback, the exact native
+candidate successfully cloned and fetched missing objects in two focused
+`tests\Pester\ProcessIntegration\GitRemote.Tests.ps1` cases. This demonstrates
+that those local handshakes and transfers work, not that public multi-hop links
+work. The shared public failure is consistent with a route or endpoint problem,
+but does not exclude candidate-specific issues or establish which node dropped
+the handshake. `dotnet build DotReticulum.slnx -c Release -v quiet` passed
+without warnings and `dotnet test DotReticulum.slnx -c Release --no-build -v
+quiet` passed 1,918 and skipped 97. The hosted T001 limitation remains open.
+
 ## Reference retrieval console diagnostics
 
 Native reference retrieval now suppresses routine destination and path-request
