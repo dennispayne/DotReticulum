@@ -212,7 +212,7 @@ Describe 'Compatibility harness' {
                     '-Directory', $directory) -Environment $case.Environment
                 $result.Code | Should -Not -Be 0
                 $errorText = $result.Error -replace '\x1b\[[0-9;]*m', '' -replace '\s+', ' '
-                $errorText | Should -Match 'refuses to run under CI'
+                $errorText | Should -Match 'GITHUB_ACTIONS=true'
                 $directory | Should -Not -Exist
             }
         }
@@ -224,7 +224,7 @@ Describe 'Compatibility harness' {
                 '-Directory', $directory) -Environment @{ GITHUB_ACTIONS = $null; CI = 'false' }
             $result.Code | Should -Not -Be 0
             $errorText = $result.Error -replace '\x1b\[[0-9;]*m', '' -replace '\s+', ' '
-            $errorText | Should -Not -Match 'refuses to run under CI'
+            $errorText | Should -Not -Match 'GITHUB_ACTIONS=true'
             $errorText | Should -Match 'Fetch directory must be fresh'
             @(Get-ChildItem -LiteralPath $directory -Force).Count | Should -Be 0
         }

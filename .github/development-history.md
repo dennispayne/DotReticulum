@@ -40,17 +40,22 @@ Test run `49879597983` retrieved the pinned reference and passed Compatibility
 on all three platforms. Windows Integration passed; Linux and macOS Integration
 each failed the same Pester assertion that checks the hosted-fetch guard.
 `Receive-Reference.ps1` correctly refused CI execution, but PowerShell's
-ANSI-colored, wrapped stderr split the expected phrase, so matching raw output
-was not portable. `Harness.Tests.ps1` now strips ANSI SGR sequences and
-normalizes whitespace before asserting the message.
+ANSI-colored, wrapped stderr inserted formatting separators into the expected
+phrase, so matching the whole sentence was not portable. An initial fix that
+stripped ANSI SGR sequences and normalized whitespace still failed in Test
+`49888025257`: the formatted output inserted a literal separator at the wrap.
+`Harness.Tests.ps1` now checks the stable `GITHUB_ACTIONS=true` marker in the
+refusal diagnostic instead.
 
 On Windows,
 `pwsh -NoProfile -Command '& { Import-Module Pester -RequiredVersion 6.2.0; $r = Invoke-Pester -Path ''tests\Compatibility\Support\Harness.Tests.ps1'' -PassThru; Write-Output "passed=$($r.PassedCount) failed=$($r.FailedCount) skipped=$($r.SkippedCount)"; if ($r.FailedCount -gt 0) { exit 1 } }'`
 passed 25, skipped 5 and failed 0. The focused CI-refusal case passed all
-three environment variants. `pwsh -NoProfile -File tools/Invoke-PowerShellAnalysis.ps1`
-analyzed 84 tracked PowerShell files with zero findings. The updated assertion
-has not yet run on GitHub Actions; the next hosted Test run is required to
-verify the Unix output normalization.
+three environment variants. After the stable-marker change,
+`pwsh -NoProfile -File tests/Invoke-PesterTests.ps1 -ToolingOnly` passed 228,
+skipped 5 and failed 0; `pwsh -NoProfile -File
+tools/Invoke-PowerShellAnalysis.ps1` analyzed 85 tracked PowerShell files with
+zero findings. The token-based assertion has not yet run on GitHub Actions; a
+new hosted Test run is required to verify the Unix formatting case.
 
 ## macOS CI cadence, 2026-12-16
 
@@ -76,12 +81,15 @@ not-run badge when no prior macOS evidence exists.
 Local verification on Windows with Pester 6.2.0:
 `pwsh -NoProfile -File tests/Invoke-PesterTests.ps1 -ToolingOnly` passed 228,
 failed 0 and skipped 5. `pwsh -NoProfile -File
-tools/Invoke-PowerShellAnalysis.ps1` analyzed 84 tracked PowerShell files with
+tools/Invoke-PowerShellAnalysis.ps1` analyzed 85 tracked PowerShell files with
 zero findings. `git diff --check` passed, and PyYAML parsed the changed
 `build.yml`, `test.yml`, `test-request.yml` and `coverage-badges.yml`. The
-weekly schedule and the `include_macos` dispatch path are not yet exercised by
-a hosted run; the first push Build/Test will verify the Linux/Windows path and
-summaries. The release workflow was not changed.
+weekly Build `49887106650` passed Linux and Windows and Test `49888025257`
+selected only those two platforms. Unit, local-host retrieval and Compatibility
+passed on both. Its Linux Integration assertion still failed before the
+stable-marker adjustment; that new assertion is pending its own hosted Test.
+The weekly schedule and the `include_macos` dispatch path remain unexercised;
+the release workflow was not changed.
 
 ## Maintenance review, 2026-12-16
 
