@@ -94,6 +94,18 @@ Describe 'Per-test compatibility reporting' -Tag Tooling {
         $result.Output | Should -Not -Match '#L'
     }
 
+    It 'reports a platform the Build omitted as not run and rejects evidence for it' {
+        Write-TestReport 'linux-x64' @(New-ReportRow)
+        Write-TestReport 'win-x64' @(New-ReportRow)
+        Write-TestReport 'upstream' @(New-ReportRow) 'upstream.json'
+        $output = (& $summaryScript -ReportsDirectory $reportRoot -Catalog $catalog -Commit $commit -Rids linux-x64, win-x64) -join "`n"
+        $output | Should -Match 'Behavior T001 \| Passed \| Passed \| Not run \(not in Build\) \| Passed \|'
+        Write-TestReport 'osx-arm64' @(New-ReportRow)
+        { & $summaryScript -ReportsDirectory $reportRoot -Catalog $catalog -Commit $commit -Rids linux-x64, win-x64 } |
+            Should -Throw '*did not include*'
+        { & $summaryScript -ReportsDirectory $reportRoot -Catalog $catalog -Commit $commit -Rids linux-x64, win-x64, win-x64 } |
+            Should -Throw '*unique set*'
+    }
     It 'emits only table headers when no actual test evidence exists' {
         $result = Invoke-CompatibilitySummary
         $result.Code | Should -Be 0 -Because $result.Error

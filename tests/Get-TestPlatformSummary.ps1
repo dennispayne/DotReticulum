@@ -9,14 +9,31 @@ counts, failures and skips. Missing platforms remain explicitly unavailable.
 .PARAMETER ReportsDirectory
 Directory containing downloaded test-results-<suite>-<rid>-* artifact directories with
 suite summary JSON and optional independent Unit/Integration coverage JSON.
+.PARAMETER Rids
+Runtime identifiers the selected Build produced. Other platforms were not built
+(macOS builds weekly) and render as 'Not run (not in Build)'; any report for
+them is rejected. Expected platforms without a report remain Unavailable.
+Defaults to all three CI platforms.
 .EXAMPLE
 .\Get-TestPlatformSummary.ps1 -ReportsDirectory ..\TestResults\platforms
 #>
 [CmdletBinding()]
-param([Parameter(Mandatory)] [string] $ReportsDirectory)
+param(
+    [Parameter(Mandatory)] [string] $ReportsDirectory,
+    [string[]] $Rids = @('linux-x64', 'osx-arm64', 'win-x64')
+)
 
 $ErrorActionPreference = 'Stop'
 $platforms = [ordered]@{ 'linux-x64' = 'Linux'; 'osx-arm64' = 'macOS'; 'win-x64' = 'Windows' }
+if ($Rids.Count -eq 0 -or @($Rids | Where-Object { !$platforms.Contains($_) }).Count -or @($Rids | Sort-Object -Unique).Count -ne $Rids.Count) {
+    throw 'Rids must be a nonempty, unique set of known CI platforms.'
+}
+$notBuilt = 'Not run (not in Build)'
+foreach ($rid in @($platforms.Keys | Where-Object { $_ -cnotin $Rids })) {
+    if (@(Get-ChildItem -LiteralPath $ReportsDirectory -Directory | Where-Object { $_.Name -match "^test-results-([a-z]+-)?$rid-[0-9]+$" }).Count) {
+        throw "Test evidence for $rid, which the selected Build did not include."
+    }
+}
 
 function ConvertTo-MarkdownCell([string] $Value) {
     return ($Value -replace '\|', '&#124;' -replace '[\r\n]+', ' ')
@@ -42,6 +59,10 @@ function Format-CoverageCell($Row) {
 '### Test results - all platforms'
 ''
 'Cells show **passed / failed / skipped**. Unavailable means no result was received.'
+if (@($platforms.Keys | Where-Object { $_ -cnotin $Rids }).Count) {
+    ''
+    "$notBuilt means the selected Build did not include that platform; macOS builds only weekly, on include_macos dispatch and in releases."
+}
 $suites = @('unit', 'integration')
 foreach ($suite in $suites) {
     $reports = @{}
@@ -73,12 +94,13 @@ foreach ($suite in $suites) {
     '| Result file | Linux | macOS | Windows |'
     '| --- | --- | --- | --- |'
     if ($names.Count -eq 0) {
-        '| No results | Unavailable | Unavailable | Unavailable |'
+        "| No results | $(@($platforms.Keys | ForEach-Object { if ($_ -cin $Rids) { 'Unavailable' } else { $notBuilt } }) -join ' | ') |"
     }
     foreach ($name in ($names | Sort-Object)) {
         $cells = foreach ($rid in $platforms.Keys) {
             $row = $reports[$rid][$name]
-            if ($null -eq $row) { 'Unavailable' }
+            if ($rid -cnotin $Rids) { $notBuilt }
+            elseif ($null -eq $row) { 'Unavailable' }
             else { "$($row.Passed) / $($row.Failed) / $($row.Skipped)" }
         }
         "| $(ConvertTo-MarkdownCell $name) | $($cells -join ' | ') |"
@@ -118,9 +140,11 @@ foreach ($suite in $suites) {
     ''
     '| Project | Linux | macOS | Windows |'
     '| --- | --- | --- | --- |'
-    if ($projects.Count -eq 0) { '| No coverage | Unavailable | Unavailable | Unavailable |' }
+    if ($projects.Count -eq 0) { "| No coverage | $(@($platforms.Keys | ForEach-Object { if ($_ -cin $Rids) { 'Unavailable' } else { $notBuilt } }) -join ' | ') |" }
     foreach ($project in ($projects | Sort-Object { $_ -eq 'Overall' }, { $_ })) {
-        $cells = foreach ($rid in $platforms.Keys) { Format-CoverageCell $coverage[$rid][$project] }
+        $cells = foreach ($rid in $platforms.Keys) {
+            if ($rid -cnotin $Rids) { $notBuilt } else { Format-CoverageCell $coverage[$rid][$project] }
+        }
         "| $(ConvertTo-MarkdownCell $project) | $($cells -join ' | ') |"
     }
 }

@@ -52,6 +52,37 @@ analyzed 84 tracked PowerShell files with zero findings. The updated assertion
 has not yet run on GitHub Actions; the next hosted Test run is required to
 verify the Unix output normalization.
 
+## macOS CI cadence, 2026-12-16
+
+GitHub cancelled the `osx-arm64` job in Build run `49867654362` after
+15 minutes without acquiring a hosted runner; its annotation explicitly cited
+macOS arm64 capacity constraints. This was runner availability, not evidence of
+an Actions API rate limit. The Build workflow now runs Linux x64 and Windows x64
+for relevant pushes and PRs, adds macOS ARM64 on Tuesdays at 03:00 UTC, and
+offers `include_macos` for manual Build dispatch. Release builds remain
+three-platform. Event-specific concurrency prevents a main push from cancelling
+the weekly Build.
+
+The Tuesday 06:00 UTC Test request requires a successful Build with unexpired
+macOS artifacts; Saturday mesh requests use the newest successful main Build.
+Test derives its matrix from the exact selected Build's platform jobs and
+artifacts, rejects missing artifacts for expected platforms, and explicitly
+reports omitted macOS as not run/unavailable. Compatibility summaries likewise
+render absent macOS as not run and reject unexpected evidence. Coverage
+summaries do not claim zero for omitted macOS; badge publication preserves the
+last actual macOS badge and its source provenance, or publishes an explicit
+not-run badge when no prior macOS evidence exists.
+
+Local verification on Windows with Pester 6.2.0:
+`pwsh -NoProfile -File tests/Invoke-PesterTests.ps1 -ToolingOnly` passed 228,
+failed 0 and skipped 5. `pwsh -NoProfile -File
+tools/Invoke-PowerShellAnalysis.ps1` analyzed 84 tracked PowerShell files with
+zero findings. `git diff --check` passed, and PyYAML parsed the changed
+`build.yml`, `test.yml`, `test-request.yml` and `coverage-badges.yml`. The
+weekly schedule and the `include_macos` dispatch path are not yet exercised by
+a hosted run; the first push Build/Test will verify the Linux/Windows path and
+summaries. The release workflow was not changed.
+
 ## Maintenance review, 2026-12-16
 
 Scheduled Test `49694542737` reused native artifacts built from `1011aa1`.

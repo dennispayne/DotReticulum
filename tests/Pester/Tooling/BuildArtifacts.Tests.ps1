@@ -42,7 +42,9 @@ Describe 'Cross-workflow Build selection' -Tag Tooling {
         @{ workflow_run = @{ id = 84 } } | ConvertTo-Json | Set-Content -LiteralPath $script:eventFile
         $fixture = @{ Run = $script:run; Artifacts = $script:artifacts; Producer = $script:producer
             RequestArtifacts = @(@{ name = 'test-request-2'; expired = $false })
-            Parents = @(@{ sha = 'c' * 40 }, @{ sha = 'a' * 40 }) }
+            Parents = @(@{ sha = 'c' * 40 }, @{ sha = 'a' * 40 })
+            Jobs = @(foreach ($rid in 'linux-x64', 'osx-arm64', 'win-x64') { @{ name = "Build ($rid)"; conclusion = 'success' } })
+            Runs = $null; ArtifactsByRun = @{} }
         $script:fixture = $fixture
         Mock gh ({
             param($Command, $Endpoint)
@@ -51,8 +53,14 @@ Describe 'Cross-workflow Build selection' -Tag Tooling {
             if ($Endpoint -like '*/runs/84/artifacts?*') { return (@{ artifacts = $fixture.RequestArtifacts } | ConvertTo-Json -Depth 5) }
             if ($Endpoint -like '*/runs/84') { return ($fixture.Producer | ConvertTo-Json -Depth 5) }
             if ($Endpoint -like '*/git/commits/*') { return (@{ parents = $fixture.Parents } | ConvertTo-Json -Depth 5) }
+            if ($Endpoint -like '*/jobs?*') { return (@{ jobs = $fixture.Jobs } | ConvertTo-Json -Depth 5) }
+            if ($Endpoint -match '/runs/(?<id>[0-9]+)/artifacts\?' -and $fixture.ArtifactsByRun.Contains($Matches.id)) {
+                return (@{ artifacts = $fixture.ArtifactsByRun[$Matches.id] } | ConvertTo-Json -Depth 5)
+            }
             if ($Endpoint -like '*/artifacts?*') { return (@{ artifacts = $fixture.Artifacts } | ConvertTo-Json -Depth 5) }
-            if ($Endpoint -like '*/workflows/build.yml/runs?*') { return (@{ workflow_runs = @($fixture.Run) } | ConvertTo-Json -Depth 5) }
+            if ($Endpoint -like '*/workflows/build.yml/runs?*') {
+                return (@{ workflow_runs = @(if ($fixture.Runs) { $fixture.Runs } else { $fixture.Run }) } | ConvertTo-Json -Depth 5)
+            }
             return ($fixture.Run | ConvertTo-Json -Depth 5)
         }.GetNewClosure())
     }
@@ -104,6 +112,66 @@ Describe 'Cross-workflow Build selection' -Tag Tooling {
             duplicate { $script:fixture.Artifacts += $script:fixture.Artifacts[0] }
         }
         { & $resolver -RunId 42 -Repository example/project -EventPath '' } | Should -Throw '*exactly one unexpired*'
+    }
+
+    It 'accepts a Linux/Windows Build and reports macOS as intentionally absent' {
+        $script:fixture.Jobs = @($script:fixture.Jobs | Where-Object name -CNE 'Build (osx-arm64)')
+        $script:fixture.Artifacts = @($script:fixture.Artifacts | Where-Object name -NotLike '*-osx-arm64')
+        $selection = & $resolver -RunId 42 -Repository example/project -EventPath '' -PassThru
+        $selection.Rids | Should -Be @('linux-x64', 'win-x64')
+        $selection.AbsentRids | Should -Be @('osx-arm64')
+        $output = Get-Content -LiteralPath $env:GITHUB_OUTPUT
+        $output | Should -Contain 'rids=linux-x64,win-x64'
+        $output | Should -Contain 'absent-rids=osx-arm64'
+        $platforms = (($output | Where-Object { $_ -like 'platforms=*' }) -replace '^platforms=', '') | ConvertFrom-Json
+        @($platforms.include.rid) | Should -Be @('linux-x64', 'win-x64')
+    }
+
+    It 'keeps a three-platform Build unchanged' {
+        & $resolver -RunId 42 -Repository example/project -EventPath ''
+        $output = Get-Content -LiteralPath $env:GITHUB_OUTPUT
+        $output | Should -Contain 'rids=linux-x64,win-x64,osx-arm64'
+        $output | Should -Contain 'absent-rids='
+        $platforms = (($output | Where-Object { $_ -like 'platforms=*' }) -replace '^platforms=', '') | ConvertFrom-Json
+        @($platforms.include | ForEach-Object { "$($_.os)/$($_.rid)" }) |
+            Should -Be @('ubuntu-latest/linux-x64', 'windows-latest/win-x64', 'macos-latest/osx-arm64')
+    }
+
+    It 'rejects <Problem>' -ForEach @(
+        @{ Problem = 'an expected platform whose artifacts are missing'; Change = 'artifact'; Expected = '*exactly one unexpired*' }
+        @{ Problem = 'artifacts for a platform the Build did not run'; Change = 'job'; Expected = '*osx-arm64*' }
+        @{ Problem = 'a failed platform job'; Change = 'failed'; Expected = '*osx-arm64*' }
+        @{ Problem = 'a Build without a mandatory platform'; Change = 'linux'; Expected = '*linux-x64*' }
+        @{ Problem = 'a required platform absent from the Build'; Change = 'required'; Expected = '*osx-arm64*' }
+    ) {
+        $parameters = @{ RunId = 42; Repository = 'example/project'; EventPath = '' }
+        switch ($Change) {
+            artifact { $script:fixture.Artifacts = @($script:fixture.Artifacts | Where-Object name -CNE 'native-osx-arm64') }
+            job { $script:fixture.Jobs = @($script:fixture.Jobs | Where-Object name -CNE 'Build (osx-arm64)') }
+            failed { ($script:fixture.Jobs | Where-Object name -CEQ 'Build (osx-arm64)').conclusion = 'failure' }
+            linux {
+                $script:fixture.Jobs = @($script:fixture.Jobs | Where-Object name -CNE 'Build (linux-x64)')
+                $script:fixture.Artifacts = @($script:fixture.Artifacts | Where-Object name -NotLike '*-linux-x64')
+            }
+            required {
+                $script:fixture.Jobs = @($script:fixture.Jobs | Where-Object name -CNE 'Build (osx-arm64)')
+                $script:fixture.Artifacts = @($script:fixture.Artifacts | Where-Object name -NotLike '*-osx-arm64')
+                $parameters.RequireRid = 'osx-arm64'
+            }
+        }
+        { & $resolver @parameters } | Should -Throw $Expected
+        Test-Path -LiteralPath $env:GITHUB_OUTPUT | Should -BeFalse
+    }
+
+    It 'rejects a weekly-live request whose Build lacks macOS' {
+        $script:producer.event = 'schedule'
+        $script:requestData.cadence = 'weekly-live'
+        $script:requestData.iterations = 1
+        $script:requestData | ConvertTo-Json | Set-Content -LiteralPath $script:requestFile
+        $script:fixture.Jobs = @($script:fixture.Jobs | Where-Object name -CNE 'Build (osx-arm64)')
+        $script:fixture.Artifacts = @($script:fixture.Artifacts | Where-Object name -NotLike '*-osx-arm64')
+        { & $resolver -Repository example/project -EventPath $script:eventFile -RequestPath $script:requestFile } |
+            Should -Throw '*osx-arm64*'
     }
 
     It 'pins the triggering run and rejects a conflicting requested run' {
@@ -262,12 +330,44 @@ Describe 'Cross-workflow Build selection' -Tag Tooling {
         $env:GITHUB_EVENT_NAME = if ($Schedule) { 'schedule' } else { 'workflow_dispatch' }
         @{ schedule = $Schedule; inputs = @{ full_integration = $Full.ToString().ToLowerInvariant(); iterations = "$Iterations" } } |
             ConvertTo-Json | Set-Content -LiteralPath $script:eventFile
-        & $requestWriter -Repository example/project -EventPath $script:eventFile -OutputPath $script:requestFile
+        $required = @(if ($Cadence -ceq 'weekly-live') { 'osx-arm64' })
+        & $requestWriter -Repository example/project -EventPath $script:eventFile -OutputPath $script:requestFile -RequireRid $required
         $request = Get-Content -LiteralPath $script:requestFile -Raw | ConvertFrom-Json
         $request.build_run_id | Should -BeExactly '42'
         $request.cadence | Should -BeExactly $Cadence
         $request.full_integration | Should -Be $Full
         $request.iterations | Should -Be $Iterations
+    }
+
+    It 'selects the newest weekly macOS Build for the Tuesday request' {
+        $env:GITHUB_REF = 'refs/heads/main'
+        $env:GITHUB_EVENT_NAME = 'schedule'
+        @{ schedule = '0 6 * * 2' } | ConvertTo-Json | Set-Content -LiteralPath $script:eventFile
+        $newer = $script:run.Clone(); $newer.id = 50
+        $script:fixture.Runs = @($newer, $script:run)
+        $script:fixture.ArtifactsByRun['50'] = @($script:fixture.Artifacts | Where-Object name -NotLike '*-osx-arm64')
+        & $requestWriter -Repository example/project -EventPath $script:eventFile -OutputPath $script:requestFile -RequireRid osx-arm64
+        (Get-Content -LiteralPath $script:requestFile -Raw | ConvertFrom-Json).build_run_id | Should -BeExactly '42'
+    }
+
+    It 'fails the Tuesday request clearly when no retained Build includes macOS' {
+        $env:GITHUB_REF = 'refs/heads/main'
+        $env:GITHUB_EVENT_NAME = 'schedule'
+        @{ schedule = '0 6 * * 2' } | ConvertTo-Json | Set-Content -LiteralPath $script:eventFile
+        $script:fixture.Artifacts = @($script:fixture.Artifacts | Where-Object name -NotLike '*-osx-arm64')
+        Remove-Item -LiteralPath $script:requestFile -ErrorAction Ignore
+        { & $requestWriter -Repository example/project -EventPath $script:eventFile -OutputPath $script:requestFile -RequireRid osx-arm64 } |
+            Should -Throw '*No successful main Build within artifact retention contains unexpired osx-arm64*'
+        Test-Path -LiteralPath $script:requestFile | Should -BeFalse
+    }
+
+    It 'refuses a Tuesday request that does not require macOS' {
+        $env:GITHUB_REF = 'refs/heads/main'
+        $env:GITHUB_EVENT_NAME = 'schedule'
+        @{ schedule = '0 6 * * 2' } | ConvertTo-Json | Set-Content -LiteralPath $script:eventFile
+        { & $requestWriter -Repository example/project -EventPath $script:eventFile -OutputPath $script:requestFile } |
+            Should -Throw '*osx-arm64*'
+        Should -Invoke gh -Times 0 -Exactly
     }
 
     It 'refuses to write requests from nonmain manual controls' {
@@ -301,7 +401,7 @@ Describe 'Cross-workflow Build selection' -Tag Tooling {
         $workflow = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\..\..\.github\workflows\test.yml') -Raw
         $discriminator = "github.event.workflow_run.path == '.github/workflows/test-request.yml'"
         $workflow | Should -Not -Match 'workflow_run\.name\s*=='
-        $workflow | Should -Match ([regex]::Escape("group: test-`${{ github.event.workflow_run.head_repository.full_name || github.repository }}-`${{ github.event.workflow_run.head_branch }}-`${{ github.event.workflow_run.path }}-`${{ $discriminator && github.event.workflow_run.display_title || 'automatic' }}"))
+        $workflow | Should -Match ([regex]::Escape("group: test-`${{ github.event.workflow_run.head_repository.full_name || github.repository }}-`${{ github.event.workflow_run.head_branch }}-`${{ github.event.workflow_run.path }}-`${{ $discriminator && github.event.workflow_run.display_title || format('automatic-{0}', github.event.workflow_run.event) }}"))
         ([regex]::Matches($workflow, [regex]::Escape("if: $discriminator"))).Count | Should -Be 2
         ([regex]::Matches($workflow, [regex]::Escape("REQUEST_PATH: `${{ $discriminator && 'artifacts/request/test-request.json' || '' }}"))).Count | Should -Be 2
     }

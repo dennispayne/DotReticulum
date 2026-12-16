@@ -242,6 +242,20 @@ Describe 'Compatibility claims Markdown renderer' {
             Should -Throw '*cannot support candidate reports*'
     }
 
+    It 'shows a platform the source Build omitted as not run and rejects evidence for it' {
+        $fixture = New-ClaimsDocumentFixture (Join-Path $TestDrive 'not-in-build')
+        $document = & $renderer -PublisherMetadata $fixture.Metadata -Catalog $fixture.Catalog `
+            -LinuxReport $fixture.Report -NotInBuild macOS
+        $linuxJob = $fixture.Publisher.candidates.Linux.results[$claimTests[0].TestId]
+        $document | Should -Match ([regex]::Escape("| Unavailable | [Passed](<$($linuxJob.evidenceUrl)>) | Not run (not in Build) | Unavailable |"))
+        $document | Should -Match ([regex]::Escape('**Snapshot status:** the source Build did not include macOS'))
+        { & $renderer -PublisherMetadata $fixture.Metadata -Catalog $fixture.Catalog `
+            -LinuxReport $fixture.Report -NotInBuild Linux } | Should -Throw '*not in the source Build*'
+        { & $renderer -PublisherMetadata $fixture.Metadata -Catalog $fixture.Catalog `
+            -LinuxReport $fixture.Report -MacOSReport $fixture.Report -NotInBuild macOS } | Should -Throw '*not in the source Build*'
+        { & $renderer -PublisherMetadata $fixture.Metadata -Catalog $fixture.Catalog `
+            -LinuxReport $fixture.Report -NotInBuild macOS, macOS } | Should -Throw '*unique*'
+    }
     It 'publishes a retrieval-only candidate with linked T001 and filtered NotRun outcomes' {
         $fixture = New-ClaimsDocumentFixture (Join-Path $TestDrive 'retrieval-only')
         foreach ($row in $fixture.Rows) {

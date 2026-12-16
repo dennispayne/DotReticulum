@@ -69,7 +69,7 @@ dotnet test DotReticulum.slnx -c Release
 dotnet publish src/DotReticulum.Applications/DotReticulum.Applications.csproj -c Release -r <rid> -p:ILLinkTreatWarningsAsErrors=true -p:IlcTreatWarningsAsErrors=true
 ```
 
-`<rid>` is `win-x64`, `linux-x64` or `osx-arm64`. The default test suite needs no Python. Live tests are opt-in and need the pinned reference; see the [contributing guidance](.github/CONTRIBUTING.md). CI builds and tests on Windows, Linux and macOS, and on each it runs a NativeAOT publish with an encrypted multi-megabyte resource round trip.
+`<rid>` is `win-x64`, `linux-x64` or `osx-arm64`. The default test suite needs no Python. Live tests are opt-in and need the pinned reference; see the [contributing guidance](.github/CONTRIBUTING.md). Per-change CI builds and tests on Windows and Linux; the Tuesday weekly run adds macOS, and manual Build dispatch can opt into macOS. Releases build all three RIDs. For each Test run, the selected platform binaries run an encrypted multi-megabyte resource round trip.
 
 The solution is split into these projects:
 

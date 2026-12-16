@@ -14,6 +14,8 @@ Integration includes real .NET/Python interoperability. A mixed-peer test
 demonstrates the exchanges it actually exercises; it is not automatically a
 shared Compatibility comparison. The shared suite runs the same scenarios and
 assertions against upstream and the native Linux, macOS and Windows candidates.
+Push/PR validation covers Linux and Windows; macOS runs on the weekly Tuesday
+Build/Test and can be included by manual Build dispatch.
 In multi-node scenarios the peer remains upstream; the upstream baseline uses
 upstream as both candidate and peer.
 
@@ -73,8 +75,13 @@ be looped, retried or scheduled; see
 
 ## CI evidence
 
-Build publishes native and managed artifacts for the three CI platforms. Test
-selects the exact Build. No CI job contacts the hosted repository node or public
+Build publishes native and managed artifacts for Linux and Windows on relevant
+pushes/PRs. Its Tuesday 03:00 UTC schedule adds macOS before the 06:00 UTC
+weekly Test request; manual Build dispatch can opt in with `include_macos`, and
+releases continue to build all three RIDs. Test derives its platform matrix
+from the exact Build artifacts. An intentionally absent macOS platform is
+reported as not run/unavailable, never passed or as zero coverage. No CI job
+contacts the hosted repository node or public
 Reticulum gateways. CI provisions the pinned upstream source from the GitHub
 comparison mirror and strictly verifies the pinned commit and tree; object
 integrity is not publisher authentication. That provisioned reference supplies

@@ -3,7 +3,9 @@ run-name: Test request / ${{ github.event.schedule || 'manual' }}
 
 on:
   schedule:
+    # Tuesday: live Integration on the weekly Build that includes osx-arm64.
     - cron: '0 6 * * 2'
+    # Saturday: mesh/recovery repetitions on the newest successful main Build (Linux/Windows).
     - cron: '0 6 * * 6'
   workflow_dispatch:
     inputs:
@@ -46,7 +48,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REQUESTED_BUILD: ${{ inputs.build_run_id }}
-        run: ./tests/New-TestRequest.ps1 -RunId $env:REQUESTED_BUILD -OutputPath test-request.json
+          # Tuesday's weekly-live request is the weekly macOS acceptance of the 03:00 UTC macOS Build.
+          REQUIRED_RID: ${{ github.event.schedule == '0 6 * * 2' && 'osx-arm64' || '' }}
+        run: |
+          $required = @($env:REQUIRED_RID -split ',' | Where-Object { $_ })
+          ./tests/New-TestRequest.ps1 -RunId $env:REQUESTED_BUILD -RequireRid $required -OutputPath test-request.json
 
       - name: Retain exact Build request
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

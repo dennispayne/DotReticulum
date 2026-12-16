@@ -260,7 +260,7 @@ function Get-ClaimsBuildProducerTrust {
     )) {
         throw 'The completed triggering Build has a missing or invalid conclusion.'
     }
-    if ($BuildRun.event -cin @('push', 'workflow_dispatch') -and $BuildRun.head_branch -ceq 'main' -and
+    if ($BuildRun.event -cin @('push', 'workflow_dispatch', 'schedule') -and $BuildRun.head_branch -ceq 'main' -and
         $BuildRun.head_repository.full_name -ceq $Repository) {
         if ($BuildRun.conclusion -ceq 'success') { return 'TrustedSuccess' }
         return 'TrustedIncomplete'

@@ -599,6 +599,7 @@ $ancestry = Invoke-ClaimsApi "repos/$Repository/compare/$testCommit...$mainCommi
 $null = Assert-ClaimsSourceAncestry $ancestry.status
 $sourceFiles = @{}
 $validatedSourceJobs = [System.Collections.Generic.List[object]]::new()
+$buildRids = $null
 $sourceArtifacts = $sourceArtifactInventory.Artifacts
 foreach ($artifact in $sourceArtifacts) {
     $reportAttempt = [int]($artifact.name -replace '^source-provenance-', '')
@@ -636,6 +637,10 @@ foreach ($artifact in $sourceArtifacts) {
     if ($resolvedBuild.Commit -cne $provenance.TestCommit -or !$resolvedBuild.Attested) {
         throw 'Resolve-TestBuild did not validate the exact trusted source Build.'
     }
+    if ($null -ne $buildRids -and ((@($buildRids) -join ',') -cne (@($resolvedBuild.Rids) -join ','))) {
+        throw 'Selective Test attempts disagree on the source Build platforms.'
+    }
+    $buildRids = @($resolvedBuild.Rids)
     $validatedSourceJobs.Add($sourceJob)
     $sourceFiles[$reportAttempt] = $provenance
 }
@@ -685,8 +690,18 @@ $platforms = [ordered]@{
 }
 $candidateReportPaths = @{}
 $candidateMetadata = [ordered]@{}
+$notInBuild = [System.Collections.Generic.List[string]]::new()
 foreach ($candidate in $(if ($sourceDisposition -cne 'Unavailable') { @('Upstream', 'Linux', 'macOS', 'Windows') })) {
     $rid = if ($platforms.Contains($candidate)) { $platforms[$candidate].Rid } else { $null }
+    if ($rid -and $rid -cnotin $buildRids) {
+        # The source Build intentionally omitted this platform (macOS builds weekly); show it as
+        # not run rather than unavailable, and reject any evidence claiming otherwise.
+        if (@($artifacts | Where-Object { $_.name -clike "compatibility-$rid-*" -or $_.name -clike "retrieval-$rid-*" }).Count) {
+            throw "Test has $candidate evidence although its source Build did not include $rid."
+        }
+        $notInBuild.Add($candidate)
+        continue
+    }
     $candidateData = Get-ClaimsCandidateData -Candidate $candidate -Rid $rid `
         -Inventory $artifacts -Jobs $jobs -ValidatedSourceJobs @($validatedSourceJobs) `
         -ValidatedBundles $validatedBundles -Directory $workspacePath
@@ -716,6 +731,7 @@ $renderParameters = @{
     OutputPath = $documentPath
 }
 if ($sourceDisposition -ceq 'Unavailable') { $renderParameters.SourceProvenanceUnavailable = $true }
+if ($notInBuild.Count) { $renderParameters.NotInBuild = [string[]]$notInBuild }
 foreach ($candidate in $candidateReportPaths.Keys) {
     $parameterName = switch ($candidate) {
         Upstream { 'UpstreamReport' }

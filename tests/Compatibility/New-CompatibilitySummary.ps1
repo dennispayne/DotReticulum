@@ -8,6 +8,11 @@ Combines saved candidate outcomes with catalog metadata and commit-pinned test l
 .PARAMETER ReportsDirectory
 Directory containing downloaded compatibility-<rid>-* artifacts and an optional
 upstream.json baseline. Missing candidates are reported as unavailable.
+.PARAMETER Rids
+Runtime identifiers the selected Build produced. Platforms outside this set were
+intentionally not built (macOS builds weekly) and render as 'Not run (not in
+Build)'; a report for such a platform is rejected. Expected platforms without a
+report remain Unavailable. Defaults to all three CI platforms.
 .PARAMETER Catalog
 Claim catalog JSON used to validate reported claim IDs.
 Defaults to catalog.json beside this script.
@@ -20,6 +25,7 @@ or the repository's current HEAD when that environment variable is empty.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)] [string] $ReportsDirectory,
+    [string[]] $Rids = @('linux-x64', 'osx-arm64', 'win-x64'),
     [string] $Catalog = (Join-Path $PSScriptRoot 'catalog.json'),
     [string] $Commit = $env:GITHUB_SHA
 )
@@ -50,6 +56,9 @@ if ($repository -notmatch '^[\w.-]+/[\w.-]+$') { throw 'Invalid source repositor
 $sourceUrl = "https://github.com/$repository/blob/$Commit"
 $platforms = [ordered]@{ 'linux-x64' = 'Linux'; 'osx-arm64' = 'macOS'; 'win-x64' = 'Windows' }
 $definitions = @{}
+if ($Rids.Count -eq 0 -or @($Rids | Where-Object { !$platforms.Contains($_) }).Count -or @($Rids | Sort-Object -Unique).Count -ne $Rids.Count) {
+    throw 'Rids must be a nonempty, unique set of known CI platforms.'
+}
 
 function ConvertTo-MarkdownCell([string] $Value) {
     return ($Value.Replace('&', '&amp;').Replace('<', '&lt;').Replace('>', '&gt;') -replace '\|', '&#124;' -replace '[\r\n]+', ' ')
@@ -110,6 +119,9 @@ foreach ($rid in $platforms.Keys) {
         ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Recurse -File |
             Where-Object Name -In 'compatibility.json', 'native.json' })
     if ($files.Count -gt 1) { throw "Multiple compatibility reports for $rid." }
+    if ($rid -cnotin $Rids -and ($files.Count -or @(Get-ChildItem -LiteralPath $ReportsDirectory -Directory -Filter "compatibility-$rid-*").Count)) {
+        throw "Compatibility evidence for $rid, which the selected Build did not include."
+    }
     $reports[$rid] = if ($files.Count -eq 1) { Read-TestReport $files[0].FullName $rid } else { @{} }
 }
 $upstream = @{}
@@ -135,7 +147,8 @@ foreach ($id in @($definitions.Keys | Sort-Object -CaseSensitive)) {
     }
     $upstreamResult = if ($upstream.ContainsKey($id)) { $upstream[$id].Result } else { 'Not run' }
     $cells = foreach ($rid in $platforms.Keys) {
-        if ($reports[$rid].ContainsKey($id)) { $reports[$rid][$id].Result } else { 'Unavailable' }
+        if ($rid -cnotin $Rids) { 'Not run (not in Build)' }
+        elseif ($reports[$rid].ContainsKey($id)) { $reports[$rid][$id].Result } else { 'Unavailable' }
     }
     "| $testId | $(ConvertTo-MarkdownCell $test.Name) | $upstreamResult | $($cells -join ' | ') |"
 }

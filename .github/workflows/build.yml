@@ -35,13 +35,23 @@ on:
       - 'assets/branding/*.ps1'
       - '!**/*.md'
       - '!docs/**'
+  # macOS arm64 hosted capacity is constrained, so osx-arm64 builds weekly (finishing
+  # before the Tuesday 06:00 UTC Test request), on manual request and in releases.
+  schedule:
+    - cron: '0 3 * * 2'
   workflow_dispatch:
+    inputs:
+      include_macos:
+        description: 'Also build osx-arm64 (normally weekly only)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: build-${{ github.ref }}
+  # The event name keeps the weekly macOS Build from being cancelled by main pushes.
+  group: build-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -56,13 +66,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            rid: linux-x64
-          - os: windows-latest
-            rid: win-x64
-          - os: macos-latest
-            rid: osx-arm64
+        include: ${{ fromJSON((github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.include_macos)) && '[{"os":"ubuntu-latest","rid":"linux-x64"},{"os":"windows-latest","rid":"win-x64"},{"os":"macos-latest","rid":"osx-arm64"}]' || '[{"os":"ubuntu-latest","rid":"linux-x64"},{"os":"windows-latest","rid":"win-x64"}]') }}
     defaults:
       run:
         shell: pwsh

@@ -62,6 +62,10 @@ commit-pinned test file locations. Defaults to the repository checkout.
 .PARAMETER SourceProvenanceUnavailable
 Disclose that candidate reports could not be validated because the source
 provenance artifact was absent. Candidate metadata must be empty.
+.PARAMETER NotInBuild
+Native candidates (Linux, macOS, Windows) whose platform the source Build
+intentionally did not produce, such as macOS outside the weekly Build. They
+render as 'Not run (not in Build)' and must have no report or metadata.
 .EXAMPLE
 pwsh -NoProfile -File tests/Compatibility/New-ClaimsDocument.ps1 `
   -PublisherMetadata artifacts/claims-publisher.json `
@@ -79,7 +83,8 @@ param(
     [string] $OutputPath,
     [string] $Catalog,
     [string] $SourceRoot = (Join-Path $PSScriptRoot '..\..'),
-    [switch] $SourceProvenanceUnavailable
+    [switch] $SourceProvenanceUnavailable,
+    [ValidateSet('Linux', 'macOS', 'Windows')] [string[]] $NotInBuild = @()
 )
 
 $ErrorActionPreference = 'Stop'
@@ -281,6 +286,17 @@ $metadata = Assert-PublisherMetadata -Path $PublisherMetadata -ExpectedPin $cano
 if ($SourceProvenanceUnavailable -and $metadata.candidates.Count) {
     throw 'Unavailable source provenance cannot support candidate reports.'
 }
+if (@($NotInBuild | Sort-Object -Unique -CaseSensitive).Count -ne $NotInBuild.Count) { throw 'NotInBuild candidates must be unique.' }
+if ($SourceProvenanceUnavailable -and $NotInBuild.Count) {
+    throw 'Unavailable source provenance cannot establish which platforms the Build omitted.'
+}
+$suppliedNativeReports = @{ Linux = $LinuxReport; macOS = $MacOSReport; Windows = $WindowsReport }
+foreach ($candidate in $NotInBuild) {
+    if ($candidate -cnotin $suppliedNativeReports.Keys) { throw "Unknown NotInBuild candidate: $candidate" }
+    if ($metadata.candidates.Contains($candidate) -or $suppliedNativeReports[$candidate]) {
+        throw "$candidate is not in the source Build and cannot have a report or evidence."
+    }
+}
 $Catalog = if ($Catalog) { [IO.Path]::GetFullPath($Catalog) } else { Join-Path $compatibilityRoot 'catalog.json' }
 $claims = @(Get-CompatibilityClaims -Path $Catalog)
 $discoveryPath = Join-Path $compatibilityRoot 'Get-CompatibilityTests.ps1'
@@ -354,6 +370,10 @@ if ($SourceProvenanceUnavailable) {
     $lines.Add('**Snapshot status:** source-provenance artifact unavailable; no candidate reports could be validated.')
     $lines.Add('')
 }
+if ($NotInBuild.Count) {
+    $lines.Add("**Snapshot status:** the source Build did not include $($NotInBuild -join ', '); macOS builds only weekly, on include_macos dispatch and in releases, so those results are not run rather than unavailable.")
+    $lines.Add('')
+}
 $lines.Add('Each result is an individual Pester case outcome. No claim-level pass is inferred from its tests.')
 $lines.Add('Links open the producing test step when identified, otherwise the job; they do not pinpoint individual case lines. Unlinked outcomes lack attributable job evidence.')
 $lines.Add('')
@@ -388,6 +408,10 @@ foreach ($claim in $claims | Sort-Object { $_.id } -CaseSensitive) {
         $testUrl = "$sourceBase/$file#L$($test.Line)"
         $testLink = "[$(ConvertTo-MarkdownText $test.TestId)](<$testUrl>)"
         $resultCells = foreach ($candidate in @('Upstream', 'Linux', 'macOS', 'Windows')) {
+            if ($candidate -cin $NotInBuild) {
+                'Not run (not in Build)'
+                continue
+            }
             if (!$candidateReports.ContainsKey($candidate)) {
                 'Unavailable'
                 continue

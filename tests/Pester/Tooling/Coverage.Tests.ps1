@@ -289,4 +289,55 @@ Describe 'PowerShell test runner' -Tag Tooling {
         $result.Output | Should -Match '\| cli \| 1 / 1 / 1 \| Unavailable \| Unavailable'
         $result.Output | Should -Match 'Linux.*requires physical adapter'
     }
-}
+
+    It 'reports a platform the Build omitted as not run and rejects evidence for it' {
+        $directory = New-Item -ItemType Directory -Path (Join-Path $TestDrive 'test-platforms-selective')
+        $linux = New-Item -ItemType Directory -Path (Join-Path $directory.FullName 'test-results-linux-x64-1')
+        $input = Join-Path $linux.FullName 'cli.xml'
+        '<test-results><test-suite><results><test-case name="success" result="Success"/></results></test-suite></test-results>' |
+            Set-Content -LiteralPath $input
+        $export = & (Join-Path $PSScriptRoot '..\..\Get-TestSummary.ps1') -Path $input -JsonPath (Join-Path $linux.FullName 'summary-integration.json')
+        $export | Should -Not -BeNullOrEmpty
+        $script = Join-Path $PSScriptRoot '..\..\Get-TestPlatformSummary.ps1'
+        $output = (& $script -ReportsDirectory $directory.FullName -Rids linux-x64, win-x64) -join "`n"
+        $output | Should -Match '\| cli \| 1 / 0 / 0 \| Not run \(not in Build\) \| Unavailable \|'
+        $output | Should -Match '\| No coverage \| Unavailable \| Not run \(not in Build\) \| Unavailable \|'
+        $output | Should -Match 'macOS builds only weekly'
+        $null = New-Item -ItemType Directory -Path (Join-Path $directory.FullName 'test-results-unit-osx-arm64-1')
+        { & $script -ReportsDirectory $directory.FullName -Rids linux-x64, win-x64 } | Should -Throw '*did not include*'
+        { & $script -ReportsDirectory $directory.FullName -Rids linux-x64, linux-x64 } | Should -Throw '*unique set*'
+    }
+
+    It 'keeps prior macOS badge evidence when a Build omitted macOS and never fabricates coverage' {
+        $script = Join-Path $PSScriptRoot '..\..\New-CoverageBadgeSet.ps1'
+        $coverage = New-Item -ItemType Directory -Path (Join-Path $TestDrive 'badge-coverage')
+        foreach ($rid in 'linux-x64', 'win-x64') {
+            @{ ReportCount = 1; Rows = @(@{ Name = 'Overall'; Lines = @{ Hit = 3; Total = 4 } }) } |
+                ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $coverage.FullName "coverage-merged-$rid.json")
+        }
+        @{ rids = @('linux-x64', 'win-x64') } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $coverage.FullName 'build-platforms.json')
+        $previous = Join-Path $TestDrive 'previous-source.json'
+        @{ runId = 70; attempt = 1; commit = 'b' * 40; url = 'https://example.test/70' } | ConvertTo-Json | Set-Content -LiteralPath $previous
+        $common = @{ CoverageDirectory = $coverage.FullName; RunId = 84; Attempt = 1; Commit = 'a' * 40; Url = 'https://example.test/84' }
+        $kept = Join-Path $TestDrive 'badges-kept'
+        & $script @common -OutputDirectory $kept -PreviousSource $previous
+        Test-Path -LiteralPath (Join-Path $kept 'osx-arm64.json') | Should -BeFalse
+        (Get-Content -LiteralPath (Join-Path $kept 'linux-x64.json') -Raw | ConvertFrom-Json).message | Should -BeExactly '75.00%'
+        $source = Get-Content -LiteralPath (Join-Path $kept 'source.json') -Raw | ConvertFrom-Json
+        $source.runId | Should -Be 84
+        $source.platforms.'osx-arm64'.runId | Should -Be 70
+        $source.platforms.'linux-x64'.runId | Should -Be 84
+        $fresh = Join-Path $TestDrive 'badges-fresh'
+        & $script @common -OutputDirectory $fresh
+        $notRun = Get-Content -LiteralPath (Join-Path $fresh 'osx-arm64.json') -Raw | ConvertFrom-Json
+        $notRun.message | Should -BeExactly 'not run'
+        $notRun.color | Should -BeExactly 'lightgrey'
+        (Get-Content -LiteralPath (Join-Path $fresh 'source.json') -Raw | ConvertFrom-Json).platforms.'osx-arm64' | Should -BeNullOrEmpty
+        Copy-Item -LiteralPath (Join-Path $coverage.FullName 'coverage-merged-linux-x64.json') (Join-Path $coverage.FullName 'coverage-merged-osx-arm64.json')
+        { & $script @common -OutputDirectory (Join-Path $TestDrive 'badges-contradiction') } | Should -Throw '*did not include*'
+        Remove-Item -LiteralPath (Join-Path $coverage.FullName 'coverage-merged-osx-arm64.json')
+        @{ rids = @('linux-x64', 'linux-x64', 'win-x64') } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $coverage.FullName 'build-platforms.json')
+        { & $script @common -OutputDirectory (Join-Path $TestDrive 'badges-duplicate') } | Should -Throw '*duplicate*'
+        Remove-Item -LiteralPath (Join-Path $coverage.FullName 'build-platforms.json')
+        { & $script @common -OutputDirectory (Join-Path $TestDrive 'badges-legacy') } | Should -Throw '*coverage-merged-osx-arm64.json*'
+    }}
