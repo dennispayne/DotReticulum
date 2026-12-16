@@ -2,6 +2,22 @@
 
 Historical reference only: this file records milestone outcomes and verification evidence; active work is tracked in [TODO.md](../TODO.md), the original roadmap snapshot is [docs/archive/plan.md](../docs/archive/plan.md), and current-state documentation lives in `README.md` and `docs/`. Historical completion does not imply full Reticulum parity.
 
+## Maintenance review, 2026-12-16
+
+Scheduled Test `49694542737` reused native artifacts built from `1011aa1`.
+T001 could not establish a link to the hosted destination on any of the three
+platforms. Reference-dependent cases remained unavailable;
+`RESOURCE-SPOOL-001` passed on all three. [Issue #59](https://github.com/dennispayne/DotReticulum/issues/59)
+tracks the intermittent retrieval failures, including earlier transfer stalls
+after ref listing and prior NomadNet warnings reported without preserved wording.
+No specific gateway, relay or endpoint was established as the cause.
+
+On Windows at `857f97e`, `dotnet build DotReticulum.slnx -c Release` passed
+without warnings and `dotnet test DotReticulum.slnx -c Release` passed 1,918
+and skipped 97. `pwsh -NoProfile -File tests\Invoke-PesterTests.ps1 -ToolingOnly`
+passed 206 and skipped 6 with Pester 6.2.0. These local runs do not establish
+public retrieval or live interoperability.
+
 ## Hosted reference link controls, 2026-12-06
 
 On Windows, three matched pairs of fresh native and pinned Python retrieval

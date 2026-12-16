@@ -57,7 +57,7 @@ To run a utility straight from source:
 dotnet run --project src/DotReticulum.Applications -- rnsd --help
 ```
 
-To use the stack from your own .NET 10 project, reference the NuGet packages, for example `dotnet add package DotReticulum.Applications`, which brings in Core, Crypto, Transport and Interfaces. Version `1.5.7.158` is available on NuGet.org.
+To use the stack from your own .NET 10 project, reference the [DotReticulum.Applications package](https://www.nuget.org/packages/DotReticulum.Applications), for example `dotnet add package DotReticulum.Applications`, which brings in Core, Crypto, Transport and Interfaces.
 
 ## Building from source
 
@@ -85,11 +85,11 @@ Raw Curve25519 uses Bouncy Castle, because .NET has no portable raw Ed25519/X255
 
 ## Compatibility
 
-In this project, "live" means a real, unmodified Python reference node in the pinned environment. Unit vectors and loopback tests are not live interoperability.
+Live Python interoperability tests exchange traffic with an actual pinned Python reference node, including over loopback. A case that uses a reference-side shim does not establish the corresponding unmodified upstream behavior. Unit vectors and .NET-only round trips are not live Python interoperability.
 
 The [Compatibility claims snapshot](docs/Claims.md) reports individual Pester outcomes for the pinned Python reference and native Linux, macOS and Windows candidates. It links each test to its source and does not infer a claim-level pass. See the [testing guide](docs/testing.md) for the test and CI process.
 
-These results are bounded evidence, not comprehensive feature, API, platform or topology parity. A passing scenario covers only its stated inputs, peers, direction, platform and behavior; vectors and loopback tests do not establish live interoperability, and software tests do not establish hardware or RF support. The active remaining work is in [TODO.md](TODO.md).
+These results are bounded evidence, not comprehensive feature, API, platform or topology parity. A passing scenario covers only its stated inputs, peers, direction, platform and behavior. Software tests do not establish hardware or RF support. The active remaining work is in [TODO.md](TODO.md).
 
 | Platform | Status |
 | --- | --- |
