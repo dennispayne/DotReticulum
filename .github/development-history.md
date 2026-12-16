@@ -57,14 +57,15 @@ tools/Invoke-PowerShellAnalysis.ps1` analyzed 85 tracked PowerShell files with
 zero findings.
 
 The stable-marker assertion passed on GitHub Actions in Test run
-`49892058117` at commit `0644c3a`; all Linux and Windows Unit, Reference
-retrieval, Compatibility and Integration jobs passed. The Test summary showed
-macOS as `Not run (not in Build)`, and its `build-platforms.json` contained
-only `linux-x64` and `win-x64`. Build `49891292218` and Static analysis
-`49891292200` also passed. A post-run audit then found that successful
-coverage-badge publication `49895175445` nested the current platform source
-records recursively; the next section records the fix and its pending hosted
-verification.
+`49892058117` at commit `0644c3a`. Attempt 1 had a Windows streamed-resource
+transfer failure; rerunning the failed job as attempt 2 passed. All Linux and
+Windows Unit, Reference retrieval, Compatibility and Integration jobs then
+passed. The Test summary showed macOS as `Not run (not in Build)`, and its
+`build-platforms.json` contained only `linux-x64` and `win-x64`. Build
+`49891292218` and Static analysis `49891292200` also passed. A post-run audit
+then found that successful coverage-badge publication `49895175445` nested
+the current platform source records recursively; the next section records the
+fix and its hosted verification.
 
 ## macOS CI cadence, 2026-12-16
 
@@ -92,14 +93,14 @@ Local verification on Windows with Pester 6.2.0:
 failed 0 and skipped 5. `pwsh -NoProfile -File
 tools/Invoke-PowerShellAnalysis.ps1` analyzed 85 tracked PowerShell files with
 zero findings. `git diff --check` passed, and PyYAML parsed the changed
-`build.yml`, `test.yml`, `test-request.yml` and `coverage-badges.yml`. The
-weekly Build `49887106650` passed Linux and Windows; the first Test
+`build.yml`, `test.yml`, `test-request.yml` and `coverage-badges.yml`. Build
+`49887106650` passed Linux and Windows; the first Test
 `49888025257` selected only those platforms but exposed the Unix guard-output
-assertion described above. After fixing it, Build `49891292218` and Test
-`49892058117` passed on Linux and Windows, with no macOS job queued. The
-published Test summary and platform inventory explicitly mark macOS as not
-run. The weekly schedule and the `include_macos` dispatch path remain
-unexercised; the release workflow was not changed.
+assertion described above. After fixing it, Build `49891292218` passed, and
+Test `49892058117` passed on Linux and Windows on attempt 2; no macOS job was
+queued. The published Test summary and platform inventory explicitly mark
+macOS as not run. The weekly schedule and the `include_macos` dispatch path
+remain unexercised; the release workflow was not changed.
 
 Coverage run `49895175445` succeeded, preserving prior macOS badge evidence,
 but inspecting `assets/coverage/source.json` revealed that Linux and Windows
@@ -110,7 +111,38 @@ platform entry contains a nested map. After this fix,
 `pwsh -NoProfile -File tests/Invoke-PesterTests.ps1 -ToolingOnly` again passed
 228, failed 0 and skipped 5; PowerShell analysis found zero issues across 85
 tracked files; `git diff --check` and YAML parsing passed. A fresh Test and
-coverage publication are required to verify the corrected provenance.
+coverage publication verified the corrected provenance:
+
+- Build `49895870908` passed on Linux and Windows; Static analysis
+  `49895870777` passed. Test `49896586776` attempt 1 encountered a Windows
+  streamed-resource transfer failure; attempt 2 passed all scheduled jobs.
+  The Test summary lists only Linux and Windows and renders macOS as
+  `Not run (not in Build)`.
+- Unit tests: Linux 1,464 passed, 0 failed, 9 skipped; Windows 1,467 passed,
+  0 failed, 6 skipped. Integration tests: Linux 829 passed, 0 failed,
+  20 skipped; Windows 828 passed, 0 failed, 26 skipped. Compatibility passed
+  for Upstream, Linux and Windows. T001 retrieved initially missing objects
+  from the pinned local Python `rngit` host over loopback; no hosted node or
+  public gateway was contacted.
+- Coverage publication `49901729495` succeeded. The published
+  `assets/coverage/source.json` is flat: Linux and Windows use Test
+  `49896586776`, attempt 2, commit `63d5eec`; macOS retains its prior measured
+  provenance from Test `45291509349`, attempt 1. Line and branch counts below
+  are covered/total, followed by the suite's percentage; Unit and Integration
+  are independent and are not added or averaged.
+
+| Production project | Unit Linux: lines / branches | Unit Windows: lines / branches | Integration Linux: lines / branches | Integration Windows: lines / branches |
+| --- | --- | --- | --- | --- |
+| Applications | 6558/14069 (46.61%) / 5585/14552 (38.38%) | 6578/14069 (46.76%) / 5606/14552 (38.52%) | 6512/14069 (46.29%) / 4902/14552 (33.69%) | 6553/14069 (46.58%) / 4958/14552 (34.07%) |
+| Core | 1852/1926 (96.16%) / 1159/1298 (89.29%) | 1858/1926 (96.47%) / 1164/1298 (89.68%) | 1280/1926 (66.46%) / 665/1298 (51.23%) | 1286/1926 (66.77%) / 674/1298 (51.93%) |
+| Crypto | 110/116 (94.83%) / 47/50 (94.00%) | 110/116 (94.83%) / 47/50 (94.00%) | 102/116 (87.93%) / 24/50 (48.00%) | 102/116 (87.93%) / 24/50 (48.00%) |
+| Interfaces | 3096/5752 (53.82%) / 1425/3533 (40.33%) | 2792/5752 (48.54%) / 1312/3533 (37.14%) | 3488/5752 (60.64%) / 1894/3533 (53.61%) | 3244/5752 (56.40%) / 1802/3533 (51.00%) |
+| Transport | 5112/5595 (91.37%) / 3238/4084 (79.29%) | 5112/5595 (91.37%) / 3237/4084 (79.26%) | 3731/5595 (66.68%) / 2001/4084 (49.00%) | 3699/5595 (66.11%) / 1974/4084 (48.33%) |
+| Overall | 16728/27458 (60.92%) / 11454/23517 (48.71%) | 16450/27458 (59.91%) / 11366/23517 (48.33%) | 15113/27458 (55.04%) / 9486/23517 (40.34%) | 14884/27458 (54.21%) / 9432/23517 (40.11%) |
+
+Claims publication `49901729657` also completed successfully. The generated
+`docs/Claims.md` names tested commit `63d5eec` and explicitly reports macOS as
+not run because the source Build did not include that platform.
 
 ## Maintenance review, 2026-12-16
 
