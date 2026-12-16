@@ -14,3 +14,7 @@ updates:
       day: monday
       time: '04:00'
       timezone: Etc/UTC
+    groups:
+      codeql:
+        patterns:
+          - "github/codeql-action/*"
