@@ -90,7 +90,7 @@ foreach ($rid in $platforms.Keys) {
     $label = "$($platforms[$rid]) line coverage"
     if ($rid -cin $rids) {
         & (Join-Path $PSScriptRoot 'New-CoverageBadge.ps1') -Report $report -Output $badge -Label $label
-        $provenance[$rid] = $current
+        $provenance[$rid] = [ordered]@{ runId = $RunId; attempt = $Attempt; commit = $Commit; url = $Url }
         continue
     }
     if (Test-Path -LiteralPath $report) { throw "Coverage report for $rid, which the source Build did not include." }

@@ -54,8 +54,17 @@ three environment variants. After the stable-marker change,
 `pwsh -NoProfile -File tests/Invoke-PesterTests.ps1 -ToolingOnly` passed 228,
 skipped 5 and failed 0; `pwsh -NoProfile -File
 tools/Invoke-PowerShellAnalysis.ps1` analyzed 85 tracked PowerShell files with
-zero findings. The token-based assertion has not yet run on GitHub Actions; a
-new hosted Test run is required to verify the Unix formatting case.
+zero findings.
+
+The stable-marker assertion passed on GitHub Actions in Test run
+`49892058117` at commit `0644c3a`; all Linux and Windows Unit, Reference
+retrieval, Compatibility and Integration jobs passed. The Test summary showed
+macOS as `Not run (not in Build)`, and its `build-platforms.json` contained
+only `linux-x64` and `win-x64`. Build `49891292218` and Static analysis
+`49891292200` also passed. A post-run audit then found that successful
+coverage-badge publication `49895175445` nested the current platform source
+records recursively; the next section records the fix and its pending hosted
+verification.
 
 ## macOS CI cadence, 2026-12-16
 
@@ -84,12 +93,24 @@ failed 0 and skipped 5. `pwsh -NoProfile -File
 tools/Invoke-PowerShellAnalysis.ps1` analyzed 85 tracked PowerShell files with
 zero findings. `git diff --check` passed, and PyYAML parsed the changed
 `build.yml`, `test.yml`, `test-request.yml` and `coverage-badges.yml`. The
-weekly Build `49887106650` passed Linux and Windows and Test `49888025257`
-selected only those two platforms. Unit, local-host retrieval and Compatibility
-passed on both. Its Linux Integration assertion still failed before the
-stable-marker adjustment; that new assertion is pending its own hosted Test.
-The weekly schedule and the `include_macos` dispatch path remain unexercised;
-the release workflow was not changed.
+weekly Build `49887106650` passed Linux and Windows; the first Test
+`49888025257` selected only those platforms but exposed the Unix guard-output
+assertion described above. After fixing it, Build `49891292218` and Test
+`49892058117` passed on Linux and Windows, with no macOS job queued. The
+published Test summary and platform inventory explicitly mark macOS as not
+run. The weekly schedule and the `include_macos` dispatch path remain
+unexercised; the release workflow was not changed.
+
+Coverage run `49895175445` succeeded, preserving prior macOS badge evidence,
+but inspecting `assets/coverage/source.json` revealed that Linux and Windows
+records included the full `platforms` map recursively because the publisher
+reused one mutable provenance object. `New-CoverageBadgeSet.ps1` now creates a
+separate flat record per platform, and `Coverage.Tests.ps1` asserts that no
+platform entry contains a nested map. After this fix,
+`pwsh -NoProfile -File tests/Invoke-PesterTests.ps1 -ToolingOnly` again passed
+228, failed 0 and skipped 5; PowerShell analysis found zero issues across 85
+tracked files; `git diff --check` and YAML parsing passed. A fresh Test and
+coverage publication are required to verify the corrected provenance.
 
 ## Maintenance review, 2026-12-16
 

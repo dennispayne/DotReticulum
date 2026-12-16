@@ -327,6 +327,9 @@ Describe 'PowerShell test runner' -Tag Tooling {
         $source.runId | Should -Be 84
         $source.platforms.'osx-arm64'.runId | Should -Be 70
         $source.platforms.'linux-x64'.runId | Should -Be 84
+        $source.platforms.'linux-x64'.platforms | Should -BeNullOrEmpty
+        $source.platforms.'win-x64'.platforms | Should -BeNullOrEmpty
+        $source.platforms.'osx-arm64'.platforms | Should -BeNullOrEmpty
         $fresh = Join-Path $TestDrive 'badges-fresh'
         & $script @common -OutputDirectory $fresh
         $notRun = Get-Content -LiteralPath (Join-Path $fresh 'osx-arm64.json') -Raw | ConvertFrom-Json
