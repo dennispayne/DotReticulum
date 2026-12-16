@@ -12,6 +12,15 @@ using DotReticulum.Applications.Rngit;
 using DotReticulum.Applications.Rnsd;
 using DotReticulum.Core;
 
+var ciVariable = (Environment.GetEnvironmentVariable("CI") ?? "").Trim();
+if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" ||
+    (ciVariable.Length > 0 && !new[] { "0", "false", "no", "off" }.Contains(ciVariable, StringComparer.OrdinalIgnoreCase)))
+{
+    Console.Error.WriteLine("CheckNomadCitation.cs contacts the hosted upstream Reticulum node and a public gateway, and is a manual, " +
+        "human-initiated check only. It refuses to run under CI (GITHUB_ACTIONS=true or a truthy CI variable).");
+    return 2;
+}
+
 if (args.Length != 2)
 {
     Console.Error.WriteLine("Usage: CheckNomadCitation.cs <new-owned-state-directory> <pinned-checkout>");

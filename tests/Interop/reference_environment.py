@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 
 PINNED_RNS_SHA = "a29bfb51c468945c96a1ee22cae0114e993e2391"
+PINNED_RNS_TREE = "24d4c393de9fd57b933836cea68891fd953ab060"
 PINNED_LXMF_VERSION = "1.2.1"
 
 
@@ -20,6 +21,7 @@ def verify_reference(require_lxmf=False, *, expected_revision=PINNED_RNS_SHA):
         return subprocess.run(
             ["git", "-C", str(root), *args],
             check=True, capture_output=True, text=True,
+            env={k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")},
         ).stdout.strip()
 
     revision = git("rev-parse", "HEAD")

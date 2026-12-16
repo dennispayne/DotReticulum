@@ -2,6 +2,38 @@
 
 Historical reference only: this file records milestone outcomes and verification evidence; active work is tracked in [TODO.md](../TODO.md), the original roadmap snapshot is [docs/archive/plan.md](../docs/archive/plan.md), and current-state documentation lives in `README.md` and `docs/`. Historical completion does not imply full Reticulum parity.
 
+## Hosted-node access policy and local rngit retrieval, 2026-12-16
+
+The project voluntarily treats itself as covered by the Aleph Git node's
+notice about LLM-driven bulk access, whether or not that notice caused the
+failures tracked in [#59](https://github.com/dennispayne/DotReticulum/issues/59).
+CI and unattended automation no longer contact the hosted `rns://` node or
+public gateways. `tests/Save-ReferenceSource.ps1` provisions the pin from the
+GitHub comparison mirror and verifies commit `a29bfb5` and tree `24d4c39`.
+Its provenance records `source = github-mirror` and
+`hostedNodeContacted = false`. T001 now
+starts a pinned upstream Python `rngit` host on loopback
+(`tests/Compatibility/Support/RngitHost.ps1`) and fetches the missing pin
+objects with each candidate's Git helper. Downstream Compatibility results
+no longer depend on T001. `tests/Receive-Reference.ps1` and
+`CheckNomadCitation` refuse to run under CI; the manual hosted tool accepts
+`-ClientIdentity` so maintainers can identify with one persistent identity
+instead of a throwaway one.
+
+Local Windows evidence before the `-ClientIdentity` change:
+`tests/Compatibility/Invoke-CompatibilityTests.ps1 -Prepare -Implementation Both`
+gave 42 passes for DotReticulum, and 41 passes with 1 skip (rnsh, POSIX only)
+for Upstream. T001 passed for both and moved 11,853 bytes over Reticulum.
+After the change, `pwsh -NoProfile -File tools/Invoke-PowerShellAnalysis.ps1`
+found 0 findings across 82 tracked files.
+`pwsh -NoProfile -File tests/Invoke-PesterTests.ps1 -ToolingOnly` passed 213
+and skipped 5. That run includes the Support harness tests for identity
+rejection and identity copying. `Get-CompatibilityTests.ps1
+-IncludeUncoveredClaims` discovered cases normally. Limitations: T001 is
+loopback evidence, not public-network retrieval. The `CheckNomadCitation` CI
+refusal has no automated test. On this host, running Pester 5.7.1 in-process
+alongside the user's 6.2.0 module produced unrelated assembly conflicts.
+
 ## Maintenance review, 2026-12-16
 
 Scheduled Test `49694542737` reused native artifacts built from `1011aa1`.

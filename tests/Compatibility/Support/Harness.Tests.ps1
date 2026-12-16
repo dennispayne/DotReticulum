@@ -77,7 +77,9 @@ Describe 'Compatibility harness' {
 
         It 'rejects invalid preparation modes before publishing and preserves native build failures' {
             Mock Publish-CompatibilityApplication { throw 'Native candidate publication failed (exit 7).' }
-            { Initialize-CompatibilityLocalRun -Implementation Upstream } | Should -Throw '*requires a DotReticulum candidate*'
+            $upstreamOnly = Initialize-CompatibilityLocalRun -Implementation Upstream -OutputDirectory (Join-Path $TestDrive 'upstream-only')
+            $upstreamOnly.Application | Should -BeNullOrEmpty
+            $upstreamOnly.ReferenceDirectory | Should -Not -Exist
             $dll = Join-Path $TestDrive 'candidate.dll'
             'owned fixture' | Set-Content -LiteralPath $dll
             { Initialize-CompatibilityLocalRun -Application $dll -Implementation Both } | Should -Throw '*not a managed DLL*'
@@ -89,13 +91,34 @@ Describe 'Compatibility harness' {
             (Join-Path $output 'reference\reference-provenance.json') | Should -Not -Exist
         }
 
-        It 'rejects disabling retrieval during automatic preparation without creating reports' {
+        It 'rejects disabling provisioning during automatic preparation without creating reports' {
             $output = Join-Path $harnessWork 'contradictory-preparation'
             $result = Invoke-TestProcess pwsh @('-NoProfile', '-File', $harnessRunner,
-                '-Prepare', '-FetchReference:$false', '-OutputDirectory', $output)
+                '-Prepare', '-ProvisionReference:$false', '-OutputDirectory', $output)
             $result.Code | Should -Be 1
-            $result.Error | Should -Match 'requires hosted reference retrieval'
+            $result.Error | Should -Match 'requires reference provisioning'
             $output | Should -Not -Exist
+        }
+
+        It 'rejects provisioning into an existing reference or before a staged run without creating reports' {
+            $application = Join-Path $TestDrive 'provisioning-candidate'
+            'fixture' | Set-Content -LiteralPath $application
+            $reference = Join-Path $harnessWork 'existing-reference'
+            $null = New-Item -ItemType Directory -Path $reference
+            $output = Join-Path $harnessWork 'existing-reference-output'
+            $result = Invoke-TestProcess pwsh @('-NoProfile', '-File', $harnessRunner, '-Application', $application,
+                '-Implementation', 'DotReticulum', '-ProvisionReference', '-ReferenceDirectory', $reference, '-OutputDirectory', $output)
+            $result.Code | Should -Be 1
+            $result.Error | Should -Match 'requires a fresh -ReferenceDirectory'
+            $output | Should -Not -Exist
+            @(Get-ChildItem -LiteralPath $reference -Force).Count | Should -Be 0
+            $staged = Invoke-TestProcess pwsh @('-NoProfile', '-File', $harnessRunner, '-Application', $application,
+                '-Implementation', 'DotReticulum', '-ProvisionReference', '-ReferenceDirectory', (Join-Path $harnessWork 'staged-reference'),
+                '-OutputDirectory', $output, '-Stage', 'Remaining')
+            $staged.Code | Should -Be 1
+            $staged.Error | Should -Match 'already provisioned reference'
+            $output | Should -Not -Exist
+            (Join-Path $harnessWork 'staged-reference') | Should -Not -Exist
         }
     }
 
@@ -132,22 +155,6 @@ Describe 'Compatibility harness' {
             { New-ReferenceGatewayConfiguration -Gateway 'first.example', '' } | Should -Throw
         }
 
-        It 'forwards every gateway through the staged runner to retrieval validation' {
-            $application = Join-Path $TestDrive 'candidate'
-            'fixture' | Set-Content -LiteralPath $application
-            $directory = Join-Path $harnessWork 'multiple-gateways'
-            $reference = Join-Path $harnessWork 'multiple-gateways-reference'
-            $quote = { param($value) "'" + $value.Replace("'", "''") + "'" }
-            $command = "& $(& $quote $harnessRunner) -Application $(& $quote $application) " +
-                "-Implementation DotReticulum -FetchReference -ReferenceDirectory $(& $quote $reference) " +
-                "-Gateway @('first.example','bad/gateway') -OutputDirectory $(& $quote $directory) -Stage Retrieval -NoJobSummary"
-            $result = Invoke-TestProcess pwsh @('-NoProfile', '-Command', $command)
-            $result.Code | Should -Be 1
-            ($result.Output + $result.Error) | Should -Match 'Gateway must be a DNS hostname or IPv4 address'
-            $rows = @(Get-Content -LiteralPath (Join-Path $directory 'compatibility.json') -Raw | ConvertFrom-Json)
-            ($rows | Where-Object Id -EQ T001).Result | Should -BeExactly Failed
-            $reference | Should -Not -Exist
-        }
 
         It 'hides routine route chatter on success while retaining complete diagnostics and warnings' {
             $directory = Join-Path $TestDrive 'quiet-fetch'
@@ -182,6 +189,130 @@ Describe 'Compatibility harness' {
         }
     }
 
+    Context 'Reference provisioning and manual hosted tools' {
+        BeforeAll {
+            . (Join-Path $PSScriptRoot 'Reference.ps1')
+            $testsRoot = Join-Path $PSScriptRoot '..\..'
+            $receiveScript = Join-Path $testsRoot 'Receive-Reference.ps1'
+            $saveScript = Join-Path $testsRoot 'Save-ReferenceSource.ps1'
+            $initializeScript = Join-Path $testsRoot 'Initialize-Reference.ps1'
+            $fixtureApplication = Join-Path $TestDrive 'hosted-candidate'
+            'fixture' | Set-Content -LiteralPath $fixtureApplication
+        }
+
+        It 'refuses hosted retrieval under CI before creating directories or contacting the network' {
+            $cases = @(
+                @{ Name = 'actions'; Environment = @{ GITHUB_ACTIONS = 'true'; CI = $null } }
+                @{ Name = 'ci'; Environment = @{ GITHUB_ACTIONS = $null; CI = 'true' } }
+                @{ Name = 'ci-numeric'; Environment = @{ GITHUB_ACTIONS = $null; CI = '1' } }
+            )
+            foreach ($case in $cases) {
+                $directory = Join-Path $TestDrive "hosted-$($case.Name)"
+                $result = Invoke-TestProcess pwsh @('-NoProfile', '-File', $receiveScript, '-Application', $fixtureApplication,
+                    '-Directory', $directory) -Environment $case.Environment
+                $result.Code | Should -Not -Be 0
+                $result.Error | Should -Match 'refuses to run under CI'
+                $directory | Should -Not -Exist
+            }
+        }
+
+        It 'does not treat a false CI variable as automated and keeps the manual tool''s fresh-directory guard' {
+            $directory = Join-Path $TestDrive 'hosted-existing'
+            $null = New-Item -ItemType Directory -Path $directory
+            $result = Invoke-TestProcess pwsh @('-NoProfile', '-File', $receiveScript, '-Application', $fixtureApplication,
+                '-Directory', $directory) -Environment @{ GITHUB_ACTIONS = $null; CI = 'false' }
+            $result.Code | Should -Not -Be 0
+            $result.Error | Should -Not -Match 'refuses to run under CI'
+            $result.Error | Should -Match 'Fetch directory must be fresh'
+            @(Get-ChildItem -LiteralPath $directory -Force).Count | Should -Be 0
+        }
+
+        It 'rejects a missing persistent client identity before creating the manual fetch directory' {
+            $directory = Join-Path $TestDrive 'hosted-missing-identity'
+            $result = Invoke-TestProcess pwsh @('-NoProfile', '-File', $receiveScript, '-Application', $fixtureApplication,
+                '-Directory', $directory, '-ClientIdentity', (Join-Path $TestDrive 'absent-identity')) `
+                -Environment @{ GITHUB_ACTIONS = $null; CI = $null }
+            $result.Code | Should -Not -Be 0
+            $result.Error | Should -Match 'ClientIdentity must be an existing identity file'
+            $directory | Should -Not -Exist
+        }
+
+        It 'presents the supplied persistent identity as the client link identity' {
+            $identity = Join-Path $TestDrive 'persistent-identity'
+            [IO.File]::WriteAllBytes($identity, [byte[]](1..64))
+            $directory = Join-Path $TestDrive 'identity-copy'
+            $null = New-Item -ItemType Directory -Path $directory
+            # git rejects the rngit subcommand, so the fetch fails after the identity is placed.
+            $git = (Get-Command git -CommandType Application | Select-Object -First 1).Source
+            $script = ". '$((Join-Path $testsRoot 'Pester\Support\TestProcess.ps1').Replace("'", "''"))'; " +
+                ". '$((Join-Path $testsRoot 'Compatibility\Support\Reference.ps1').Replace("'", "''"))'; " +
+                "Invoke-ReferenceGitFetch -Url 'rns://00000000000000000000000000000000/g/r.git' -Repository '$($directory.Replace("'", "''"))' " +
+                "-Directory '$($directory.Replace("'", "''"))' -Configuration 'x' -Application '$($git.Replace("'", "''"))' " +
+                "-ClientIdentity '$($identity.Replace("'", "''"))' -TimeoutSeconds 30"
+            $result = Invoke-TestProcess pwsh @('-NoProfile', '-Command', $script)
+            $result.Code | Should -Not -Be 0
+            $result.Error | Should -Match 'Native rngit fetch failed'
+            $copied = Join-Path $directory 'config\client_identity'
+            $copied | Should -Exist
+            (Get-FileHash -LiteralPath $copied).Hash | Should -BeExactly (Get-FileHash -LiteralPath $identity).Hash
+        }
+
+        It 'rejects a reused source directory and a source lacking the pin without writing provenance' {
+            $existing = Join-Path $TestDrive 'source-existing'
+            $null = New-Item -ItemType Directory -Path $existing
+            $reused = Invoke-TestProcess pwsh @('-NoProfile', '-File', $saveScript, '-Directory', $existing)
+            $reused.Code | Should -Not -Be 0
+            $reused.Error | Should -Match 'must be fresh'
+            @(Get-ChildItem -LiteralPath $existing -Force).Count | Should -Be 0
+            $empty = Join-Path $TestDrive 'empty-source.git'
+            (Invoke-TestProcess git @('init', '--bare', $empty)).Code | Should -Be 0
+            $directory = Join-Path $TestDrive 'source-without-pin'
+            $missing = Invoke-TestProcess pwsh @('-NoProfile', '-File', $saveScript, '-Directory', $directory, '-Url', $empty)
+            $missing.Code | Should -Not -Be 0
+            $missing.Error | Should -Match 'Git failed'
+            (Join-Path $directory 'reference-provenance.json') | Should -Not -Exist
+            (Join-Path $directory 'reference.bundle') | Should -Not -Exist
+        }
+
+        It 'validates mirror provenance against the canonical pin, tree and bundle digest before cloning' {
+            $source = Join-Path $TestDrive 'initialize-source'
+            $null = New-Item -ItemType Directory -Path $source
+            $bundle = Join-Path $source 'reference.bundle'
+            'not a bundle' | Set-Content -LiteralPath $bundle
+            $valid = [ordered]@{
+                source = 'github-mirror'; pin = Get-CompatibilityReferenceRevision; pinTree = Get-CompatibilityReferenceTree
+                bundleSha256 = (Get-FileHash -LiteralPath $bundle -Algorithm SHA256).Hash
+                publisherAuthenticated = $false; hostedNodeContacted = $false
+            }
+            $invalid = @(
+                @{ Name = 'tree'; Field = 'pinTree'; Value = '0' * 40 }
+                @{ Name = 'digest'; Field = 'bundleSha256'; Value = 'F' * 64 }
+                @{ Name = 'pin'; Field = 'pin'; Value = '1' * 40 }
+            )
+            foreach ($case in $invalid) {
+                $provenance = [ordered]@{} + $valid
+                $provenance[$case.Field] = $case.Value
+                $path = Join-Path $source "$($case.Name).json"
+                $provenance | ConvertTo-Json | Set-Content -LiteralPath $path
+                $directory = Join-Path $TestDrive "initialize-$($case.Name)"
+                $result = Invoke-TestProcess pwsh @('-NoProfile', '-File', $initializeScript, '-Bundle', $bundle,
+                    '-Provenance', $path, '-Directory', $directory)
+                $result.Code | Should -Not -Be 0
+                $result.Error | Should -Match 'pin, pinned tree or bundle digest is invalid'
+                $directory | Should -Not -Exist
+            }
+            # Mirror provenance carries no network transfer evidence; validation must accept it and reach Git.
+            $path = Join-Path $source 'valid.json'
+            $valid | ConvertTo-Json | Set-Content -LiteralPath $path
+            $directory = Join-Path $TestDrive 'initialize-valid'
+            $accepted = Invoke-TestProcess pwsh @('-NoProfile', '-File', $initializeScript, '-Bundle', $bundle,
+                '-Provenance', $path, '-Directory', $directory)
+            $accepted.Code | Should -Not -Be 0
+            $accepted.Error | Should -Not -Match 'is invalid'
+            $accepted.Error | Should -Match 'Reference bundle clone failed'
+            (Join-Path $directory 'venv') | Should -Not -Exist
+        }
+    }
     Context 'Compatibility discovery contracts' {
         It 'includes every claim test file in both discovery and execution containers' {
             $metadata = @(Get-CompatibilityDiscovery)
@@ -287,10 +418,11 @@ Describe 'Compatibility harness' {
         It 'preserves failed retrieval and all dependent Pester results without success-shaped provenance' {
             if (!$harnessApplication) { Set-ItResult -Skipped -Because 'Supply a published native -Application.'; return }
             $directory = Join-Path $harnessWork 'failed-retrieval'
-            $reference = Join-Path $harnessWork 'unfetched'
+            $reference = Join-Path $harnessWork 'unprovisioned'
+            $null = New-Item -ItemType Directory -Path $reference
             $result = Invoke-TestProcess pwsh @('-NoProfile', '-File', $harnessRunner, '-Application', $harnessApplication,
-                '-Implementation', 'DotReticulum', '-FetchReference', '-ReferenceDirectory', $reference,
-                '-Gateway', 'invalid/gateway', '-OutputDirectory', $directory, '-NoJobSummary')
+                '-Implementation', 'DotReticulum', '-Python', '', '-Upstream', '', '-ReferenceDirectory', $reference,
+                '-OutputDirectory', $directory, '-NoJobSummary') -TimeoutSeconds 300
             $result.Code | Should -Be 1
             $rows = @(Get-Content -LiteralPath (Join-Path $directory 'compatibility.json') -Raw | ConvertFrom-Json)
             $rows.Count | Should -Be @(Get-CompatibilityDiscovery).Count
@@ -300,17 +432,21 @@ Describe 'Compatibility harness' {
             (Join-Path $directory 'DotReticulum\retrieval-provenance.json') | Should -Not -Exist
         }
 
-        It 'runs only T001 during the retrieval stage and leaves other discovered cases not run' {
-            if (!$harnessApplication) { Set-ItResult -Skipped -Because 'Supply a published native -Application.'; return }
+        It 'runs only T001 during the retrieval stage, failing it explicitly for an unprovisioned reference' {
+            $application = Join-Path $TestDrive 'retrieval-candidate'
+            'fixture' | Set-Content -LiteralPath $application
             $directory = Join-Path $harnessWork 'retrieval-stage'
             $reference = Join-Path $harnessWork 'retrieval-stage-reference'
-            $result = Invoke-TestProcess pwsh @('-NoProfile', '-File', $harnessRunner, '-Application', $harnessApplication,
-                '-Implementation', 'DotReticulum', '-FetchReference', '-ReferenceDirectory', $reference,
-                '-Gateway', 'invalid/gateway', '-OutputDirectory', $directory, '-Stage', 'Retrieval', '-NoJobSummary')
+            $null = New-Item -ItemType Directory -Path $reference
+            $result = Invoke-TestProcess pwsh @('-NoProfile', '-File', $harnessRunner, '-Application', $application,
+                '-Implementation', 'DotReticulum', '-Python', '', '-Upstream', '', '-ReferenceDirectory', $reference,
+                '-OutputDirectory', $directory, '-Stage', 'Retrieval', '-NoJobSummary') -TimeoutSeconds 120
             $result.Code | Should -Be 1
+            ($result.Output + $result.Error) | Should -Match 'provisioned reference is missing'
             $rows = @(Get-Content -LiteralPath (Join-Path $directory 'compatibility.json') -Raw | ConvertFrom-Json)
             ($rows | Where-Object Id -EQ T001).Result | Should -BeExactly Failed
             @($rows | Where-Object { $_.Id -ne 'T001' -and $_.Result -ne 'NotRun' }).Count | Should -Be 0
+            (Join-Path $directory 'DotReticulum\retrieval-provenance.json') | Should -Not -Exist
         }
 
         It 'excludes T001 from the remaining stage even when reference prerequisites are missing' {

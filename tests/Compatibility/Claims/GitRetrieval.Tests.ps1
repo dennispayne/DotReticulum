@@ -1,60 +1,71 @@
 param([hashtable] $Context)
 
-# Seeded incremental retrieval, not a full network clone or publisher authentication.
-# The retrieved head may advance between candidates; the pinned commit/tree must agree.
+# Bounded acceptance: the candidate Git client (native rngit fetch for DotReticulum; the actual
+# pinned upstream Git helper for the Upstream baseline) retrieves initially missing pinned objects
+# over Reticulum from an actual pinned upstream rngit server that this harness runs on loopback.
+# This is seeded incremental retrieval only. It is not public-network or hosted-node retrieval,
+# a fresh clone, push/hosting, or publisher authentication; the hosted upstream node and public
+# gateways are never contacted.
 BeforeAll {
     . (Join-Path $PSScriptRoot '..\Support\Candidate.ps1')
+    . (Join-Path $PSScriptRoot '..\Support\RngitHost.ps1')
 }
 
-Describe 'Git over Reticulum reference retrieval' {
-    It 'retrieves initially missing pinned objects using the candidate rngit' -Tag 'T001', 'C001' {
-        if (!$Context.FetchReference -and !$Context.ReferenceDirectory) {
-            Set-ItResult -Skipped -Because 'Hosted retrieval was not requested; supply -FetchReference or a candidate-owned -ReferenceDirectory.'
+Describe 'Git over Reticulum retrieval from a pinned upstream rngit host' {
+    It 'retrieves initially missing pinned objects from a local pinned upstream rngit server using the candidate client' -Tag 'T001', 'C001' {
+        if (!$Context.ReferenceDirectory) {
+            Set-ItResult -Skipped -Because 'No provisioned reference was requested; supply -ProvisionReference or a provisioned -ReferenceDirectory.'
             return
         }
-        $evidenceDirectory = $Context.ReferenceDirectory
-        if ($Context.Implementation -eq 'Upstream') {
-            Initialize-CompatibilityCandidate $Context
-            $evidenceDirectory = Join-Path $Context.OutputDirectory 'upstream-retrieval'
-            & (Join-Path $PSScriptRoot '..\..\Receive-Reference.ps1') -Python $Context.Python -Upstream $Context.Upstream `
-                -Revision $Context.Revision -Directory $evidenceDirectory -Gateway $Context.Gateway
+        $bundle = Join-Path $Context.ReferenceDirectory 'reference.bundle'
+        $provenance = Join-Path $Context.ReferenceDirectory 'reference-provenance.json'
+        foreach ($required in $bundle, $provenance) {
+            if (!(Test-Path -LiteralPath $required -PathType Leaf)) { throw "The provisioned reference is missing $required." }
         }
-        elseif ($Context.FetchReference) {
-            & (Join-Path $PSScriptRoot '..\..\Receive-Reference.ps1') -Application $Context.Application `
-                -Directory $evidenceDirectory -Gateway $Context.Gateway
-        }
-        $evidence = Get-Content -LiteralPath (Join-Path $evidenceDirectory 'reference-provenance.json') -Raw | ConvertFrom-Json
-        $canonical = Get-Content -LiteralPath (Join-Path $Context.ReferenceDirectory 'reference-provenance.json') -Raw | ConvertFrom-Json
-        $evidence.candidate | Should -BeExactly $Context.Implementation
-        $evidence.pin | Should -BeExactly $Context.Revision
-        $evidence.pinInitiallyMissing | Should -BeTrue
-        $evidence.networkBundleBytes | Should -BeGreaterThan 0
-        $expectedGateways = @($Context.Gateway)
-        foreach ($retrieval in $evidence, $canonical) {
-            @($retrieval.gateways).Count | Should -Be $expectedGateways.Count
-            for ($index = 0; $index -lt $expectedGateways.Count; $index++) {
-                $retrieval.gateways[$index].host | Should -BeExactly $expectedGateways[$index]
-                $retrieval.gateways[$index].port | Should -Be 4242
-            }
-        }
-        $evidence.pinTree | Should -Not -BeNullOrEmpty
-        $evidence.pinTree | Should -BeExactly $canonical.pinTree
-        $repository = Join-Path $evidenceDirectory 'repository.git'
-        $integrity = Invoke-TestProcess git @('--git-dir', $repository, 'fsck', '--full', '--strict')
-        $integrity.Code | Should -Be 0 -Because "$($integrity.Error) $($integrity.Output)"
-        $pin = Invoke-TestProcess git @('--git-dir', $repository, 'rev-parse', "$($Context.Revision)^{commit}")
-        $pin.Code | Should -Be 0
-        $pin.Output.Trim() | Should -BeExactly $Context.Revision
-        $tree = Invoke-TestProcess git @('--git-dir', $repository, 'rev-parse', "$($Context.Revision)^{tree}")
-        $tree.Code | Should -Be 0
-        $tree.Output.Trim() | Should -BeExactly $evidence.pinTree
-        $evidence.bundleSha256 | Should -BeExactly (Get-FileHash -LiteralPath (Join-Path $evidenceDirectory 'reference.bundle') -Algorithm SHA256).Hash
-        if ($Context.Implementation -eq 'DotReticulum') {
-            $evidence.applicationSha256 | Should -BeExactly (Get-FileHash -LiteralPath $Context.Application -Algorithm SHA256).Hash
-        }
-        Copy-Item -LiteralPath (Join-Path $evidenceDirectory 'reference-provenance.json') `
-            -Destination (Join-Path $Context.OutputDirectory 'retrieval-provenance.json')
-        $Context.RetrievalPassed = $true
-    }
+        $canonical = Get-Content -LiteralPath $provenance -Raw | ConvertFrom-Json
+        $pinnedTree = Get-CompatibilityReferenceTree
+        $canonical.pin | Should -BeExactly $Context.Revision
+        $canonical.pinTree | Should -BeExactly $pinnedTree
+        $canonical.bundleSha256 | Should -BeExactly (Get-FileHash -LiteralPath $bundle -Algorithm SHA256).Hash
+        Initialize-CompatibilityCandidate $Context
+        $directory = New-CompatibilityCaseDirectory $Context 'T001'
+        $result = Invoke-CompatibilityLocalRngitRetrieval -Context $Context -Directory $directory
 
+        $result.Ready.pin | Should -BeExactly $Context.Revision
+        [IO.Path]::GetFullPath($result.Ready.source) |
+            Should -BeExactly ([IO.Path]::GetFullPath((Join-Path $Context.Upstream (Join-Path 'RNS' '__init__.py'))))
+        $result.Ready.dest | Should -Match '^[0-9a-f]{32}$'
+        $result.PinInitiallyMissing | Should -BeTrue
+        $result.FetchFailure | Should -BeNullOrEmpty
+        $result.NetworkBundleBytes | Should -BeGreaterThan 0
+        $result.IntegrityCode | Should -Be 0 -Because $result.IntegrityError
+        $result.Commit | Should -BeExactly $Context.Revision
+        $result.Head | Should -BeExactly $Context.Revision
+        $result.Tree | Should -BeExactly $pinnedTree
+        $result.Tree | Should -BeExactly $canonical.pinTree
+        $applicationSha256 = if ($Context.Implementation -eq 'DotReticulum') {
+            (Get-FileHash -LiteralPath $Context.Application -Algorithm SHA256).Hash
+        }
+        [ordered]@{
+            candidate = $Context.Implementation
+            source = 'local-pinned-upstream-rngit'
+            url = $result.Url
+            hostDestination = $result.Ready.dest
+            hostSource = $result.Ready.source
+            loopbackHost = '127.0.0.1'
+            loopbackPort = $result.Port
+            hostedNodeContacted = $false
+            seed = $result.Parent
+            seedSource = 'Canonical reference bundle; only history through the parent of the pin'
+            pin = $Context.Revision
+            pinTree = $result.Tree
+            pinInitiallyMissing = $result.PinInitiallyMissing
+            head = $result.Head
+            networkBundleBytes = $result.NetworkBundleBytes
+            referenceSource = $canonical.source
+            referenceBundleSha256 = $canonical.bundleSha256
+            publisherAuthenticated = $false
+            applicationSha256 = $applicationSha256
+        } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $Context.OutputDirectory 'retrieval-provenance.json') -Encoding utf8
+    }
 }

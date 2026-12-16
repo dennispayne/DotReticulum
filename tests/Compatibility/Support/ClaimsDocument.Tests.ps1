@@ -141,7 +141,7 @@ Describe 'Compatibility claims Markdown renderer' {
         $document | Should -Match ([regex]::Escape('https://github.com/dennispayne/DotReticulum/actions/runs/123456/job/987654'))
         $document | Should -Match ([regex]::Escape('run 123456, attempt 2'))
         $document | Should -Match ([regex]::Escape($claimTests[0].CitationUri))
-        $document | Should -Match ([regex]::Escape('C001/T001 demonstrates seeded incremental retrieval only; it does not demonstrate full hosting/push, a fresh clone, or publisher authentication.'))
+        $document | Should -Match ([regex]::Escape('C001/T001 demonstrates seeded incremental retrieval from a locally run pinned upstream rngit server only; it does not demonstrate full hosting/push, a fresh clone, public-network retrieval, or publisher authentication.'))
     }
 
     It 'shows uncovered claims, missing candidates, and failed individual results without an aggregate verdict' {

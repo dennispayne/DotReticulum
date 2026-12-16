@@ -15,7 +15,11 @@ memory when the reference implementation can establish it.
 - The authoritative reference is the Reticulum-hosted repository at
   `rns://7649a50d84610232d1416b41d2896aff/reticulum/reticulum`, pinned for
   current live tests to commit `a29bfb51c468945c96a1ee22cae0114e993e2391`
-  (RNS 1.5.7). GitHub `markqvist/Reticulum` is a secondary mirror.
+  (RNS 1.5.7). GitHub `markqvist/Reticulum` is a secondary mirror, used by CI
+  only to provision that pin.
+- Never run hosted `rns://` retrieval or page checks (for example
+  `tests\Receive-Reference.ps1` or `tests\Interop\CheckNomadCitation.cs`)
+  unattended or in loops; hosted access is rare, manual and human-initiated (#59).
 - Use the verified working checkout and isolated Python environment configured
   by `DOTRETICULUM_UPSTREAM` and `DOTRETICULUM_PYTHON`. Verify the commit,
   imported module paths and versions using `tests\Interop\reference_environment.py`.

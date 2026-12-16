@@ -234,7 +234,7 @@ Describe 'Per-test compatibility reporting' -Tag Tooling {
         ($rows | Where-Object Id -EQ 'T002').Result | Should -BeExactly 'Failed'
     }
 
-    It 'preserves failed retrieval and rejects inconsistent or fabricated staged results' {
+    It 'preserves failed retrieval alongside independent remaining results and rejects inconsistent or fabricated staged results' {
         $retrieval = @((New-ReportRow 'T001' 'Failed'), (New-ReportRow 'T002' 'NotRun'))
         $remaining = @((New-ReportRow 'T001' 'NotRun'), (New-ReportRow 'T002' 'Passed'))
         $first = Join-Path $reportRoot 'retrieval.json'
@@ -247,8 +247,16 @@ Describe 'Per-test compatibility reporting' -Tag Tooling {
         $rows = @(Get-Content -LiteralPath $output -Raw | ConvertFrom-Json)
         ($rows | Where-Object Id -EQ 'T001').Result | Should -BeExactly 'Failed'
         ($rows | Where-Object Id -EQ 'T002').Result | Should -BeExactly 'NotRun'
-        { & $script -Retrieval $first -Remaining $second -Output $output } | Should -Throw '*require a passing retrieval*'
-        $retrieval[0].Result = 'Passed'
+        & $script -Retrieval $first -Remaining $second -Output $output
+        $rows = @(Get-Content -LiteralPath $output -Raw | ConvertFrom-Json)
+        ($rows | Where-Object Id -EQ 'T001').Result | Should -BeExactly 'Failed'
+        ($rows | Where-Object Id -EQ 'T002').Result | Should -BeExactly 'Passed'
+        Remove-Item -LiteralPath $output
+        & $script -Remaining $second -Output $output
+        $rows = @(Get-Content -LiteralPath $output -Raw | ConvertFrom-Json)
+        ($rows | Where-Object Id -EQ 'T001').Result | Should -BeExactly 'NotRun'
+        ($rows | Where-Object Id -EQ 'T002').Result | Should -BeExactly 'Passed'
+        { & $script -Output $output } | Should -Throw
         $remaining[1].Name = 'Different test'
         ConvertTo-Json -InputObject $retrieval | Set-Content -LiteralPath $first
         ConvertTo-Json -InputObject $remaining | Set-Content -LiteralPath $second

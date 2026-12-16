@@ -14,7 +14,8 @@ Remaining work is tracked in [TODO.md](../TODO.md). Development chronology, comm
 
 These rules apply to every change.
 
-- **The pinned upstream is authoritative.** The reference is the Reticulum-hosted repository, currently pinned to `a29bfb51c468945c96a1ee22cae0114e993e2391` (RNS 1.5.7). The GitHub repository is only a secondary comparison mirror.
+- **The pinned upstream is authoritative.** The reference is the Reticulum-hosted repository, currently pinned to `a29bfb51c468945c96a1ee22cae0114e993e2391` (RNS 1.5.7). The GitHub repository is a secondary comparison mirror, used by CI only to provision the already-chosen pin.
+- **Leave the hosted node alone in automation.** Unattended automation, including CI and agents, must not contact the hosted repository node or public Reticulum gateways. Hosted access is rare, manual and human-initiated, uses one persistent client identity, and follows the operator's requests ([#59](https://github.com/dennispayne/DotReticulum/issues/59)).
 - **Never invent wire formats, primitives or fragmentation schemes.** Read the upstream source, and when you are unsure, execute it to produce evidence. Match it byte for byte.
 - **Generate reference vectors by executing upstream.** Protocol changes need vectors produced by running the upstream Python implementation, never written by hand or taken from our own output. Record the exact upstream revision and generation method in the test.
 - **Be honest about evidence.** Unit vectors and .NET-only round trips are not interoperability with a Python node. Keep README, `TODO.md` and interoperability claims exactly as strong as the evidence, and disclose any reference-side shim or non-default peer setting.
@@ -72,14 +73,16 @@ Install-Module PSScriptAnalyzer -RequiredVersion 1.24.0 -Scope CurrentUser -Repo
 
 The default test suite and coverage reporting need no Python. Live interoperability tests need an unmodified working checkout of the pinned upstream and an isolated Python virtual environment with LXMF pinned to 1.2.1.
 
-Obtain the reference with our own .NET `rngit`, not from the GitHub mirror. See [rngit.md](../docs/rngit.md). The scripted path is:
+Provision the reference from the GitHub comparison mirror at the exact pin; this is what CI does, and it never contacts the hosted repository node. The scripted path is:
 
 ```powershell
-pwsh -NoProfile -File tests\Receive-Reference.ps1 -Application <native-executable> -Directory TestResults\reference-fetch
-pwsh -NoProfile -File tests\Initialize-Reference.ps1 -Bundle TestResults\reference-fetch\reference.bundle -Directory TestResults\reference-python
+pwsh -NoProfile -File tests\Save-ReferenceSource.ps1 -Directory TestResults\reference-source
+pwsh -NoProfile -File tests\Initialize-Reference.ps1 -Bundle TestResults\reference-source\reference.bundle -Directory TestResults\reference-python
 ```
 
-`Receive-Reference.ps1` fetches the pinned objects over Reticulum through a TCP gateway and records provenance. `Initialize-Reference.ps1` validates the bundle against that provenance, checks the Git objects, and creates an `upstream` checkout and a `venv` virtual environment in a fresh directory. Both scripts require fresh destinations. Run `Get-Help` on either script for its options.
+`Save-ReferenceSource.ps1` fetches the pinned commit from the mirror, strictly verifies the pinned commit and tree, and records provenance. The mirror only provisions an already-chosen pin; it is never the origin of a new pin, and Git object integrity is not publisher authentication. `Initialize-Reference.ps1` validates the source against that provenance, checks the Git objects, and creates an `upstream` checkout and a `venv` virtual environment in a fresh directory. Both scripts require fresh destinations. Run `Get-Help` on either script for its options.
+
+`tests\Receive-Reference.ps1` retrieves the pinned objects from the hosted `rns://` node with our own .NET `rngit` (see [rngit.md](../docs/rngit.md)). It is only for rare, human-initiated use, such as verifying a new release before moving the pin. Pass `-ClientIdentity` with a persistent identity file so every manual run presents the same recognizable client; without it the run generates a throwaway identity and warns. It must not be looped, retried or scheduled, and refuses to run under CI ([#59](https://github.com/dennispayne/DotReticulum/issues/59)).
 
 Then point the live harnesses at the result:
 
@@ -189,20 +192,18 @@ From the repository root, with no parameters or preconfigured reference paths:
 .\tests\Compatibility\Invoke-CompatibilityTests.ps1
 ```
 
-This needs the prerequisites from [Setting up](#setting-up), plus Python with venv and pip support, Internet access and a reachable Reticulum gateway. The automatic path supports Windows x64, Linux x64 and macOS ARM64.
+This needs the prerequisites from [Setting up](#setting-up), plus Python with venv and pip support and GitHub access for the comparison mirror. No Reticulum gateway is needed, and the runner never contacts the hosted repository node. The automatic path supports Windows x64, Linux x64 and macOS ARM64.
 
 The script:
 
 1. Publishes a fresh native candidate.
-2. Uses that candidate to retrieve the pinned reference over Reticulum. Retrieval uses the existing disclosed mirror-parent seed, so it is not publisher authentication or a full network clone.
+2. Provisions the pinned reference from the GitHub comparison mirror (`-ProvisionReference`), strictly verifying the pinned commit and tree. This is not publisher authentication.
 3. Provisions an isolated Python environment. Reference dependencies are installed only inside that run's virtual environment; no global tools are installed.
-4. Runs both the .NET and upstream candidates.
+4. Runs both the .NET and upstream candidates, including T001's retrieval from a pinned upstream `rngit` server the harness runs on loopback.
 
 Each invocation prints and keeps a unique `TestResults\compatibility-local-*` directory with the native executable, reference artifacts, NUnit XML and per-test JSON reports. Existing results are never overwritten. Failed setup or retrieval is never treated as passing compatibility.
 
-On Windows, the upstream candidate's hosted Git helper has a recorded bundle verification failure. The runner reports it as a failed case and exits nonzero, even when the .NET candidate passes. It does not hide the failure or apply a reference-side workaround. Use `-Prepare -Implementation DotReticulum` when you only intend to run the .NET candidate.
-
-`-Prepare` keeps the automatic setup while overriding selected values, for example `-Prepare -Gateway my.gateway.example`, or `-Prepare -Application <native-executable>` to avoid republishing. Explicit invocations without `-Prepare` keep the manual and CI behavior, including environment-sourced reference paths and the fixed default output directory. `Get-Help .\tests\Compatibility\Invoke-CompatibilityTests.ps1 -Full` documents every override.
+`-Prepare` keeps the automatic setup while overriding selected values, for example `-Prepare -Implementation DotReticulum` to run only the .NET candidate, or `-Prepare -Application <native-executable>` to avoid republishing. Explicit invocations without `-Prepare` keep the manual and CI behavior, including environment-sourced reference paths and the fixed default output directory. `Get-Help .\tests\Compatibility\Invoke-CompatibilityTests.ps1 -Full` documents every override.
 
 ### How the suite is organized
 
@@ -210,9 +211,9 @@ On Windows, the upstream candidate's hosted Git helper has a recorded bundle ver
 - `tests\Compatibility\Claims\*.Tests.ps1` holds the readable acceptance cases. `Describe` names the group, and each `It` names the concrete acceptance behavior and carries a stable test ID such as `T006`. Test descriptions and scope comments explain what is actually exercised, without narrowing the quoted claim.
 - Helpers under `tests\Compatibility\Support` handle invocation, reference nodes and lifecycle. Python adapters under `tests\Interop` execute upstream APIs, not acceptance assertions.
 
-Append new numeric IDs; never renumber existing ones. Candidate initialization checks every quoted excerpt at its cited lines against the fetched, import-verified pin, and stale quotations fail explicitly.
+Append new numeric IDs; never renumber existing ones. Candidate initialization checks every quoted excerpt at its cited lines against the provisioned, import-verified pin, and stale quotations fail explicitly.
 
-The catalog's optional `citation.uri` (shown as `CitationUri` in discovery) is navigation metadata only. Use the original website URL for website claims, or a verified NomadNet source link when one is available. It stays blank for current source claims until those links are verified, and no GitHub mirror URL is substituted. Tests always use the Reticulum-fetched pinned checkout, whether or not a browsing link exists.
+The catalog's optional `citation.uri` (shown as `CitationUri` in discovery) is navigation metadata only. Use the original website URL for website claims, or a verified NomadNet source link when one is available. It stays blank for current source claims until those links are verified, and no GitHub mirror URL is substituted. Tests always use the verified pinned checkout, whether or not a browsing link exists.
 
 NomadNet browsing remains unverified. The Git destination resolved, but the derived page destination could not establish a link through our .NET stack. The browser accepts destination and page addresses and pinned blob fields, but neither an external clickable URI scheme nor source-line anchors were established. The development history records the exact reproduction.
 
@@ -254,27 +255,27 @@ The consolidated table has one row per Pester `It` case, with Upstream, .NET Lin
 
 `tests\Integration\catalog.json` and `tests\Invoke-ContractIntegration.ps1` hold the behavioral, .NET-only and mixed-peer process checks. CI runs those under **Test** and reports them in the Native table, not under Compatibility. That broader contract ledger is implementation and integration evidence, not a four-target compatibility report.
 
-### Reference retrieval in CI
+### Reference provisioning and retrieval in CI
 
-CI's **Compatibility** jobs exercise Git over Reticulum as an advertised feature. Each native candidate retrieves its own reference with its own `rngit`, then uses the fetched checkout for the remaining scenarios. Each fetch:
+No CI job or unattended automation contacts the hosted repository node or public Reticulum gateways. DotReticulum voluntarily counts itself among the automated consumers the hosted node's identification notice targets and complies ([#59](https://github.com/dennispayne/DotReticulum/issues/59)).
 
-- Seeds only history up to the pin's parent from the GitHub comparison mirror.
+CI provisions the pinned upstream source from the GitHub comparison mirror at the exact pin with `tests\Save-ReferenceSource.ps1`, strictly verifying the pinned commit and tree before `tests\Initialize-Reference.ps1` builds temporary checkouts and virtual environments. This provisions an already-chosen pin; the mirror is never the origin of a new pin, and object integrity does not authenticate the publisher.
+
+CI's **Compatibility** jobs still exercise Git over Reticulum as an advertised feature. In T001, each candidate's Git client (the native `rngit` for DotReticulum, the pinned Python Git helper for the Upstream baseline) fetches from an actual pinned upstream Python `rngit` server that the harness runs on loopback on each platform. The fetch:
+
+- Seeds only history up to the pin's parent.
 - Requires the pinned commit to be initially absent.
-- Receives nonzero Git bundle bytes over `rns://`.
+- Receives nonzero Git bundle bytes over Reticulum.
 - Verifies strict fsck and the exact pinned commit and tree.
 
-This is a seeded incremental fetch, not a full network clone. Object integrity does not authenticate the publisher. The retrieved head and tree are recorded separately and can advance between candidates, but they never move the pin.
-
-Only one source bundle, from the Linux candidate, is kept for the run, while each candidate's provenance and results are kept separately. A single upstream baseline runs after the three native candidates. **Compatibility / Upstream** and **Test** reuse that same-run bundle, checking its SHA-256, network evidence and pinned commit and tree before provisioning their temporary checkouts and virtual environments.
-
-The upstream baseline runs the same retrieval scenario with the actual Python Git helper, plus the same core scenarios. Its adapter only observes bundle sizes and delegates request and fetch processing to upstream, without a wire shim. Dependency versions are recorded in `tests\Interop\reference-requirements.txt`, and the actually imported modules are checked before testing.
+This is a seeded incremental fetch from a local host, not public-network retrieval, a full clone, push, hosting or publisher authentication. The upstream baseline's adapter only observes bundle sizes and delegates request and fetch processing to upstream, without a wire shim. Dependency versions are recorded in `tests\Interop\reference-requirements.txt`, and the actually imported modules are checked before testing.
 
 When something is missing:
 
-- A failed native retrieval fails its Pester Git test and leaves dependent tests explicitly unexecuted.
-- Without the canonical source bundle, the upstream baseline cannot pass and Python-peer integration cases skip explicitly. Non-reference Test cases can still run.
+- A failed T001 retrieval fails its Pester Git test; the remaining Compatibility cases depend on the provisioned reference, not on T001 passing.
+- Without the provisioned reference, the upstream baseline cannot pass and Python-peer integration cases skip explicitly. Non-reference Test cases can still run.
 
-Compatibility always uses the canonical pin in `tests\Interop\reference_environment.py` and never treats a retrieved remote head as an alternate reference. Fetching the current head does not move the pin; that is a separate, explicit change. There is no standalone fetch workflow or historical-artifact lookup. The former scheduled fetch/drift workflow and switch-based comparison runner were removed rather than kept as a second acquisition or acceptance path.
+Compatibility always uses the canonical pin in `tests\Interop\reference_environment.py`. Moving the pin is a separate, explicit change (see [Moving to a new upstream release](#moving-to-a-new-upstream-release)). There is no standalone fetch workflow or historical-artifact lookup.
 
 ## Coverage
 
@@ -374,8 +375,8 @@ Before you open a pull request:
 
 DotReticulum's version is the targeted upstream RNS version plus a git-height build number (see the README's [Versioning](../README.md#versioning) section). Anyone may take the project to the next upstream release, for example 1.5.8:
 
-1. Fetch the new upstream with our own `rngit fetch` from `rns://7649a50d84610232d1416b41d2896aff/reticulum/reticulum`, verify the Git objects, and compare them against the [GitHub mirror](https://github.com/markqvist/Reticulum). The mirror is for comparison, never the origin of a pin.
-2. Update `PINNED_RNS_SHA` (and the LXMF version the harness checks, if needed) in `tests/Interop/reference_environment.py`, and the commit text in this file and the README. [DotReticulum.Ecosystem](https://github.com/dennispayne/DotReticulum.Ecosystem) keeps its own copy of that file and its own submodule pin; update it separately.
+1. Have a human retrieve the new upstream manually with our own `rngit fetch` (or `tests\Receive-Reference.ps1`) from `rns://7649a50d84610232d1416b41d2896aff/reticulum/reticulum`, presenting one persistent client identity (`-ClientIdentity`). Run it once, not in a loop or schedule, and follow any request from the node's operator ([#59](https://github.com/dennispayne/DotReticulum/issues/59)). Verify the Git objects and compare them against the [GitHub mirror](https://github.com/markqvist/Reticulum). The mirror is for comparison and CI provisioning, never the origin of a pin.
+2. Update `PINNED_RNS_SHA`, the pinned tree and the LXMF version the harness checks (if needed) in `tests/Interop/reference_environment.py`, and the commit text in this file and the README. CI then provisions that verified pin from the mirror. [DotReticulum.Ecosystem](https://github.com/dennispayne/DotReticulum.Ecosystem) keeps its own copy of that file and its own submodule pin; update it separately.
 3. Regenerate affected vectors by executing the new upstream, recording the new revision. Do not relabel older vectors.
 4. Review upstream changes since the old pin, update the code and `TODO.md` as appropriate, and run the live suites.
 5. Re-check the reference-side shims described below against the new upstream.

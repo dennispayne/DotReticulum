@@ -57,22 +57,38 @@ Compatibility runner can prepare a native candidate and reference itself:
 pwsh -NoProfile -File tests\Compatibility\Invoke-CompatibilityTests.ps1
 ```
 
-This requires Git, Python, the .NET SDK, NativeAOT tools and access to a
-Reticulum gateway. The reference is pinned and its imports are verified.
-See `Get-Help .\tests\Compatibility\Invoke-CompatibilityTests.ps1 -Full`
+This requires Git, Python, the .NET SDK, NativeAOT tools and GitHub access for
+the comparison mirror; no Reticulum gateway is needed. The runner provisions the
+pinned upstream from the mirror at the exact pin, verifies the pinned commit and
+tree, and verifies the reference imports. It never contacts the hosted
+repository node. See
+`Get-Help .\tests\Compatibility\Invoke-CompatibilityTests.ps1 -Full`
 for explicit application, reference and output options.
+
+`tests\Receive-Reference.ps1` is a separate manual tool for rare,
+human-initiated hosted retrieval, such as verifying a new upstream release before
+moving the pin. It refuses to run under CI (`GITHUB_ACTIONS` or `CI`) and must not
+be looped, retried or scheduled; see
+[#59](https://github.com/dennispayne/DotReticulum/issues/59).
 
 ## CI evidence
 
 Build publishes native and managed artifacts for the three CI platforms. Test
-selects the exact Build. Unit runs independently; the reference retrieval stage
-executes Compatibility test T001 with each native candidate's own `rngit`.
-The verified Linux bundle supplies the remaining Compatibility cases, the
-Python baseline and reference-dependent Integration cases. The upstream
-baseline runs its own Git helper. This is a seeded incremental fetch, not a
-full clone or publisher authentication. Failed retrieval stays a failed T001;
-cases that cannot run remain not run or unavailable. T001 does not establish
-the broader Git hosting and interaction claim, including push.
+selects the exact Build. No CI job contacts the hosted repository node or public
+Reticulum gateways. CI provisions the pinned upstream source from the GitHub
+comparison mirror and strictly verifies the pinned commit and tree; object
+integrity is not publisher authentication. That provisioned reference supplies
+the Compatibility cases, the Python baseline and reference-dependent Integration
+cases.
+
+Compatibility test T001 has each candidate's Git client (the native `rngit` for
+DotReticulum, the pinned Python Git helper for the Upstream baseline) retrieve
+initially missing pinned objects over Reticulum from an actual pinned upstream
+`rngit` server that the harness runs on loopback on each platform. This is a
+seeded incremental fetch from a local host, not public-network retrieval, a full
+clone, push, hosting or publisher authentication. The remaining Compatibility
+cases depend on the provisioned reference, not on T001 passing. Cases that
+cannot run remain not run or unavailable.
 
 The [claims snapshot](Claims.md) shows the published Test run, including failed
 and unavailable outcomes, with links to individual tests and their evidence.

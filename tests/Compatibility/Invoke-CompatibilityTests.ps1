@@ -5,28 +5,28 @@
 Runs shared advertised-claim acceptance against candidate executables.
 .DESCRIPTION
 Requires Pester 5.7.1+ and a verified pinned Python reference. Selects DotReticulum,
-Upstream or Both and saves individual outcomes. -FetchReference enables hosted
-Git retrieval; other cases use local peers. Results are saved without writing an
-Actions job summary; New-CompatibilitySummary.ps1 renders the combined table.
-With no arguments, prepares a fresh native build and retrieves/provisions the
-pinned reference automatically, then runs Both. Requires Git, Python, the .NET
-SDK, native build tools and Internet/Reticulum gateway access. Nothing is installed
+Upstream or Both and saves individual outcomes. All cases use local peers: T001 runs
+an actual pinned upstream rngit server on loopback and fetches from it with the
+candidate's Git client. No case contacts the hosted upstream Reticulum node or a
+public Reticulum gateway. Results are saved without writing an Actions job summary;
+New-CompatibilitySummary.ps1 renders the combined table.
+With no arguments, prepares a fresh native build and provisions the pinned reference
+from the GitHub comparison mirror automatically, then runs Both. Requires Git, Python,
+the .NET SDK, native build tools and HTTPS access to github.com. Nothing is installed
 globally; Python dependencies are installed into the run's virtual environment.
 Use -Prepare to retain this automatic setup while overriding selected parameters.
 See docs\testing.md for the suite map and evidence boundaries.
 .PARAMETER Application
 Path to the candidate executable or managed DLL. Explicit runs default to the
-built Release DLL. Preparation publishes a native candidate unless this is supplied.
-Hosted reference retrieval requires a published native executable.
+built Release DLL. Preparation publishes a native candidate unless this is supplied
+or only Upstream is selected.
 .PARAMETER Python
 Python interpreter for the verified reference. Defaults to DOTRETICULUM_PYTHON.
-With FetchReference, the retrieved reference supplies this path.
-Preparation uses this interpreter to create the new environment, or python
-(Windows) / python3 (Linux/macOS) from PATH when unset.
+With ProvisionReference, the provisioned reference supplies this path and this
+value (or python on Windows / python3 elsewhere) only creates its virtual environment.
 .PARAMETER Upstream
 Verified pinned reference checkout. Defaults to DOTRETICULUM_UPSTREAM.
-With FetchReference, the retrieved reference supplies this path.
-Preparation always retrieves a fresh checkout instead of reusing this value.
+With ProvisionReference, the provisioned reference supplies this path.
 .PARAMETER OutputDirectory
 Fresh directory for candidate observations, NUnit XML and JSON reports.
 Preparation defaults to a unique TestResults\compatibility-local-* directory.
@@ -37,30 +37,29 @@ Legacy label accepted for existing callers; currently has no effect on saved rep
 Legacy switch accepted for existing callers; this runner never writes a job summary.
 .PARAMETER Implementation
 Candidate selection: Both, DotReticulum or Upstream. Defaults to Both.
-.PARAMETER FetchReference
-Enables hosted Git retrieval with the native candidate and provisions its reference.
-Requires ReferenceDirectory and cannot be used with Implementation Upstream alone.
+.PARAMETER ProvisionReference
+Provisions the pinned reference from the GitHub comparison mirror into a fresh
+ReferenceDirectory with Save-ReferenceSource.ps1, then creates its verified checkout and
+isolated Python environment with Initialize-Reference.ps1. Requires ReferenceDirectory.
 .PARAMETER ReferenceDirectory
-Reference artifact directory. Must be fresh when FetchReference is enabled;
-the upstream Git baseline uses the existing reference-provenance.json in this directory.
+Reference directory containing reference.bundle and reference-provenance.json. Must be
+fresh when ProvisionReference is enabled; otherwise it must already be provisioned for T001.
 Preparation defaults to the reference subdirectory of OutputDirectory.
-.PARAMETER Gateway
-Reticulum TCP gateway hostnames or IPv4 addresses for hosted reference retrieval,
-using port 4242. Defaults to rmap.world and node.reticulumnet.nl.
 .PARAMETER Prepare
-Publishes the native candidate when Application is omitted, enables FetchReference
+Publishes the native candidate when Application is omitted, enables ProvisionReference
 and chooses fresh results/reference directories when omitted. Runs automatically
-when no parameters are supplied. Use with overrides such as Gateway or OutputDirectory.
-Requires Both or DotReticulum; explicit invocations without Prepare retain manual setup.
+when no parameters are supplied. Use with overrides such as Implementation or OutputDirectory.
+Explicit invocations without Prepare retain manual setup.
 .PARAMETER Stage
-Runs all cases, only the retrieval case, or the remaining cases. Staged runs
-write individual Pester reports for an explicit CI handoff.
+Runs all cases, only the retrieval case (T001), or the remaining cases. Staged runs
+write individual Pester reports for an explicit CI handoff and need an already
+provisioned reference; the remaining cases do not depend on T001's outcome.
 .EXAMPLE
 .\Invoke-CompatibilityTests.ps1
 .EXAMPLE
-.\Invoke-CompatibilityTests.ps1 -Prepare -Gateway my.gateway.example
+.\Invoke-CompatibilityTests.ps1 -Prepare -Implementation Upstream
 .EXAMPLE
-.\Invoke-CompatibilityTests.ps1 -Prepare -Gateway 'first.example','second.example'
+.\Invoke-CompatibilityTests.ps1 -Application .\artifacts\native\DotReticulum.Applications.exe -Implementation DotReticulum -ProvisionReference -ReferenceDirectory .\TestResults\reference
 .EXAMPLE
 .\Invoke-CompatibilityTests.ps1 -Python C:\Reference\venv\Scripts\python.exe -Upstream C:\Reference\upstream
 #>
@@ -73,9 +72,8 @@ param(
     [string] $Label = 'Advertised-core compatibility',
     [switch] $NoJobSummary,
     [ValidateSet('Both', 'DotReticulum', 'Upstream')] [string] $Implementation = 'Both',
-    [switch] $FetchReference,
+    [switch] $ProvisionReference,
     [string] $ReferenceDirectory,
-    [ValidateNotNullOrEmpty()] [string[]] $Gateway = @('rmap.world', 'node.reticulumnet.nl'),
     [switch] $Prepare,
     [ValidateSet('All', 'Retrieval', 'Remaining')] [string] $Stage = 'All'
 )
@@ -85,8 +83,8 @@ $ErrorActionPreference = 'Stop'
 Initialize-CompatibilityPester
 $prepareRun = $Prepare -or $PSBoundParameters.Count -eq 0
 if ($prepareRun) {
-    if ($PSBoundParameters.ContainsKey('FetchReference') -and !$FetchReference) {
-        throw '-Prepare requires hosted reference retrieval; omit -FetchReference:$false.'
+    if ($PSBoundParameters.ContainsKey('ProvisionReference') -and !$ProvisionReference) {
+        throw '-Prepare requires reference provisioning; omit -ProvisionReference:$false.'
     }
     . (Join-Path $PSScriptRoot 'Support\Preparation.ps1')
     $options = @{ Python = $Python; ReferenceDirectory = $ReferenceDirectory; Implementation = $Implementation }
@@ -98,23 +96,32 @@ if ($prepareRun) {
     $Python = $prepared.Python
     $OutputDirectory = $prepared.OutputDirectory
     $ReferenceDirectory = $prepared.ReferenceDirectory
-    $FetchReference = $true
+    $ProvisionReference = $true
 }
 elseif (Test-Path -LiteralPath $OutputDirectory) { throw 'Comparison directory must be fresh.' }
-if ($FetchReference -and ($Implementation -eq 'Upstream' -or !$ReferenceDirectory)) {
-    throw '-FetchReference requires a fresh -ReferenceDirectory and a native candidate.'
-}
 if ($Stage -ne 'All' -and ($prepareRun -or $Implementation -eq 'Both')) {
     throw 'Staged execution requires an explicit single implementation and no automatic preparation.'
 }
-if ($Stage -eq 'Remaining' -and $FetchReference) {
-    throw 'Remaining cases require an already provisioned reference; retrieval runs separately.'
+if ($ProvisionReference) {
+    if (!$ReferenceDirectory -or (Test-Path -LiteralPath $ReferenceDirectory)) {
+        throw '-ProvisionReference requires a fresh -ReferenceDirectory.'
+    }
+    if ($Stage -ne 'All') { throw 'Staged execution requires an already provisioned reference; provision it before the first stage.' }
 }
 $revision = Get-CompatibilityReferenceRevision
 if (!$prepareRun) { $null = New-Item -ItemType Directory -Path $OutputDirectory }
 $root = (Resolve-Path -LiteralPath $OutputDirectory).Path
 $native = if ($Implementation -ne 'Upstream') { (Resolve-Path -LiteralPath $Application).Path } else { $null }
 $referenceRoot = if ($ReferenceDirectory) { [IO.Path]::GetFullPath($ReferenceDirectory) } else { $null }
+if ($ProvisionReference) {
+    & (Join-Path $PSScriptRoot '..\Save-ReferenceSource.ps1') -Directory $referenceRoot
+    $environmentDirectory = Join-Path $referenceRoot 'python'
+    $bootstrapPython = if ($Python) { $Python } elseif ($IsWindows) { 'python' } else { 'python3' }
+    $null = & (Join-Path $PSScriptRoot '..\Initialize-Reference.ps1') -Bundle (Join-Path $referenceRoot 'reference.bundle') `
+        -Directory $environmentDirectory -Python $bootstrapPython | Out-Host
+    $Python = Join-Path $environmentDirectory $(if ($IsWindows) { 'venv\Scripts\python.exe' } else { 'venv\bin\python' })
+    $Upstream = Join-Path $environmentDirectory 'upstream'
+}
 $implementations = if ($Implementation -eq 'Both') { @('DotReticulum', 'Upstream') } else { @($Implementation) }
 $failed = $false
 foreach ($candidate in $implementations) {
@@ -123,50 +130,21 @@ foreach ($candidate in $implementations) {
     $context = @{
         Application = $native; Python = $Python; Upstream = $Upstream; Revision = $revision
         OutputDirectory = $directory; Implementation = $candidate; ReferenceDirectory = $referenceRoot
-        FetchReference = ($FetchReference -and $candidate -eq 'DotReticulum'); Gateway = $Gateway
     }
     $null = Get-CompatibilityDiscovery $context
     $file = if ($candidate -eq 'Upstream') { 'upstream.json' } else { 'compatibility.json' }
-    $split = $Stage -eq 'All' -and $context.FetchReference
-    $stages = if ($split) { @('Retrieval', 'Remaining') } else { @($Stage) }
-    foreach ($currentStage in $stages) {
-        $configuration = New-CompatibilityConfiguration $context
-        if ($currentStage -eq 'Retrieval') { $configuration.Filter.Tag = 'T001' }
-        if ($currentStage -eq 'Remaining') { $configuration.Filter.ExcludeTag = 'T001' }
-        $configuration.Output.Verbosity = 'Detailed'
-        $configuration.TestResult.Enabled = $true
-        $configuration.TestResult.OutputFormat = 'NUnitXml'
-        $xmlName = if ($split) { "$candidate.$currentStage.nunit.xml" } else { "$candidate.nunit.xml" }
-        $configuration.TestResult.OutputPath = Join-Path $root $xmlName
-        $result = Invoke-Pester -Configuration $configuration
-        $stageFile = if ($split) { Join-Path $root "$candidate.$currentStage.json" } else { Join-Path $root $file }
-        Export-CompatibilityResults $result $revision $stageFile
-        $stageFailed = $result.FailedCount -gt 0 -or $result.FailedContainersCount -gt 0 -or
-            $result.FailedBlocksCount -gt 0 -or $result.PassedCount -eq 0 -or $result.Result -ne 'Passed'
-        if ($stageFailed) { $failed = $true }
-        if ($split -and $currentStage -eq 'Retrieval') {
-            & (Join-Path $PSScriptRoot 'Merge-CompatibilityStages.ps1') -Retrieval $stageFile -Output (Join-Path $root $file)
-            if ($stageFailed -or !$context.RetrievalPassed) {
-                $context.Python = $null
-                $context.Upstream = $null
-                break
-            }
-            $environmentDirectory = Join-Path $context.ReferenceDirectory 'python'
-            $bootstrapPython = if ($context.Python) { $context.Python } elseif ($IsWindows) { 'python' } else { 'python3' }
-            & (Join-Path $PSScriptRoot '..\Initialize-Reference.ps1') `
-                -Bundle (Join-Path $context.ReferenceDirectory 'reference.bundle') `
-                -Directory $environmentDirectory -Python $bootstrapPython | Out-Host
-            $context.Python = Join-Path $environmentDirectory $(if ($IsWindows) { 'venv\Scripts\python.exe' } else { 'venv\bin\python' })
-            $context.Upstream = Join-Path $environmentDirectory 'upstream'
-        }
-        elseif ($split) {
-            & (Join-Path $PSScriptRoot 'Merge-CompatibilityStages.ps1') `
-                -Retrieval (Join-Path $root "$candidate.Retrieval.json") -Remaining $stageFile -Output (Join-Path $root $file)
-        }
-    }
-    if ($candidate -eq 'DotReticulum') {
-        $Python = $context.Python
-        $Upstream = $context.Upstream
+    $configuration = New-CompatibilityConfiguration $context
+    if ($Stage -eq 'Retrieval') { $configuration.Filter.Tag = 'T001' }
+    if ($Stage -eq 'Remaining') { $configuration.Filter.ExcludeTag = 'T001' }
+    $configuration.Output.Verbosity = 'Detailed'
+    $configuration.TestResult.Enabled = $true
+    $configuration.TestResult.OutputFormat = 'NUnitXml'
+    $configuration.TestResult.OutputPath = Join-Path $root "$candidate.nunit.xml"
+    $result = Invoke-Pester -Configuration $configuration
+    Export-CompatibilityResults $result $revision (Join-Path $root $file)
+    if ($result.FailedCount -gt 0 -or $result.FailedContainersCount -gt 0 -or
+        $result.FailedBlocksCount -gt 0 -or $result.PassedCount -eq 0 -or $result.Result -ne 'Passed') {
+        $failed = $true
     }
 }
 if ($failed) { exit 1 }

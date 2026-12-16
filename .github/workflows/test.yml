@@ -148,23 +148,21 @@ jobs:
       - name: Install Pester
         run: ./tests/Install-Pester.ps1
 
+      # Provisions the already chosen pin from the GitHub comparison mirror (commit and tree verified).
+      # No CI job contacts the hosted upstream Reticulum node or public Reticulum gateways.
+      - name: Provision the pinned source from the GitHub mirror
+        run: ./tests/Save-ReferenceSource.ps1 -Directory "$env:RUNNER_TEMP/candidate-reference"
+
+      - name: Provision the verified pinned reference
+        run: |
+          $python = if ($IsWindows) { 'python' } else { 'python3' }
+          ./tests/Initialize-Reference.ps1 -Bundle "$env:RUNNER_TEMP/candidate-reference/reference.bundle" -Directory "$env:RUNNER_TEMP/pinned-python" -Python $python
+
+      # T001 fetches over Reticulum from a pinned upstream rngit server run by the harness on loopback.
       - name: Execute T001 with this native candidate
-        run: ./tests/Compatibility/Invoke-CompatibilityTests.ps1 -Application $env:DOTRETICULUM_NATIVE_EXE -Implementation DotReticulum -FetchReference -ReferenceDirectory "$env:RUNNER_TEMP/candidate-reference" -Stage Retrieval -Label '${{ matrix.rid }}' -NoJobSummary
+        run: ./tests/Compatibility/Invoke-CompatibilityTests.ps1 -Application $env:DOTRETICULUM_NATIVE_EXE -Implementation DotReticulum -ReferenceDirectory "$env:RUNNER_TEMP/candidate-reference" -Stage Retrieval -Label '${{ matrix.rid }}' -NoJobSummary
 
-      - name: Retain native reference fetch diagnostics
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: reference-fetch-diagnostics-${{ matrix.rid }}-${{ needs.source.outputs.report-attempt }}
-          path: |
-            ${{ runner.temp }}/candidate-reference/native-fetch-stdout.txt
-            ${{ runner.temp }}/candidate-reference/native-fetch-stderr.txt
-            ${{ runner.temp }}/candidate-reference/config/config
-          if-no-files-found: warn
-          retention-days: 14
-          overwrite: true
-
-      - name: Retain the canonical candidate-fetched source
+      - name: Retain the canonical mirror-provisioned source
         if: ${{ !cancelled() && matrix.rid == 'linux-x64' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -218,30 +216,28 @@ jobs:
           name: retrieval-${{ matrix.rid }}-${{ needs.source.outputs.report-attempt }}
           path: artifacts/retrieval
 
-      - name: Reuse the canonical candidate-fetched reference
+      - name: Reuse the canonical mirror-provisioned reference
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
         with:
           name: reference-source-${{ needs.source.outputs.report-attempt }}
           path: artifacts/reference
 
+      # Remaining cases depend only on the canonical reference, not on T001's outcome.
       - name: Validate retrieval handoff
         id: handoff
         run: |
           $report = 'artifacts/retrieval/compatibility.json'
-          if (!(Test-Path -LiteralPath $report)) {
-            Write-Warning 'Retrieval did not produce a candidate report; Compatibility evidence is unavailable.'
-            exit 0
-          }
           $null = New-Item -ItemType Directory -Force -Path TestResults/compatibility
-          ./tests/Compatibility/Merge-CompatibilityStages.ps1 -Retrieval $report -Output TestResults/compatibility/compatibility.json
-          $rows = @(Get-Content -LiteralPath $report -Raw | ConvertFrom-Json)
-          if (($rows | Where-Object Id -EQ 'T001').Result -cne 'Passed') {
-            Write-Warning 'Retrieval did not pass; remaining cases remain not run.'
-            exit 0
+          if (Test-Path -LiteralPath $report) {
+            ./tests/Compatibility/Merge-CompatibilityStages.ps1 -Retrieval $report -Output TestResults/compatibility/compatibility.json
+          }
+          else {
+            Write-Warning 'Retrieval did not produce a candidate report; T001 evidence is unavailable for this candidate.'
           }
           if (!(Test-Path -LiteralPath 'artifacts/reference/reference.bundle')) {
-            throw 'Canonical Linux reference is unavailable; remaining cases cannot run.'
+            Write-Warning 'Canonical Linux reference is unavailable; remaining cases cannot run.'
+            exit 0
           }
           'ready=true' | Add-Content -LiteralPath $env:GITHUB_OUTPUT
 
@@ -266,7 +262,9 @@ jobs:
         run: |
           $remaining = 'TestResults/remaining/compatibility.json'
           if (Test-Path -LiteralPath $remaining) {
-            ./tests/Compatibility/Merge-CompatibilityStages.ps1 -Retrieval artifacts/retrieval/compatibility.json -Remaining $remaining -Output TestResults/compatibility/compatibility.json
+            $stages = @{ Remaining = $remaining; Output = 'TestResults/compatibility/compatibility.json' }
+            if (Test-Path -LiteralPath artifacts/retrieval/compatibility.json) { $stages.Retrieval = 'artifacts/retrieval/compatibility.json' }
+            ./tests/Compatibility/Merge-CompatibilityStages.ps1 @stages
             Copy-Item -LiteralPath $remaining -Destination TestResults/compatibility/remaining-stage.json
           }
           if (Test-Path -LiteralPath 'TestResults/remaining/DotReticulum.nunit.xml') {
@@ -373,7 +371,7 @@ jobs:
           managed: 'true'
           native: 'true'
 
-      - name: Reuse the canonical candidate-fetched reference
+      - name: Reuse the canonical mirror-provisioned reference
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
         with:
@@ -402,7 +400,7 @@ jobs:
           ./tests/Invoke-BuiltTests.ps1 -Directory artifacts/managed -Rid '${{ matrix.rid }}' -Commit $env:BUILD_COMMIT -Filter 'FullyQualifiedName~NativeResourceTests' -ResultsDirectory TestResults/integration/resources -Assembly DotReticulum.Applications.Tests
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (!$env:DOTRETICULUM_PYTHON -or !$env:DOTRETICULUM_UPSTREAM) {
-            throw 'Native Buffer Integration requires the candidate-fetched, verified reference.'
+            throw 'Native Buffer Integration requires the canonical mirror-provisioned, verified reference.'
           }
           ./tests/Invoke-BuiltTests.ps1 -Directory artifacts/managed -Rid '${{ matrix.rid }}' -Commit $env:BUILD_COMMIT -Filter 'FullyQualifiedName~NativeBufferTests&Category!=NativeSoak' -ResultsDirectory TestResults/integration/buffer -Assembly DotReticulum.Applications.Tests
 
@@ -438,7 +436,7 @@ jobs:
           DOTRETICULUM_BUFFER_SOAK: ${{ needs.source.outputs.constrained-streams == 'true' && '1' || '0' }}
         run: |
           if (!$env:DOTRETICULUM_PYTHON -or !$env:DOTRETICULUM_UPSTREAM) {
-            throw 'Longer Integration requires the candidate-fetched, verified reference.'
+            throw 'Longer Integration requires the canonical mirror-provisioned, verified reference.'
           }
           $failed = $false
           for ($iteration = 1; $iteration -le [int]$env:INTEGRATION_ITERATIONS; $iteration++) {
@@ -483,7 +481,7 @@ jobs:
           ref: ${{ needs.source.outputs.commit }}
           persist-credentials: false
 
-      - name: Reuse the canonical candidate-fetched source
+      - name: Reuse the canonical mirror-provisioned source
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: reference-source-${{ needs.source.outputs.report-attempt }}

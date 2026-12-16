@@ -4,21 +4,22 @@
 .SYNOPSIS
 Creates a verified pinned checkout and isolated Python environment.
 .DESCRIPTION
-Validates the fetched bundle against its provenance, checks Git objects and
-installs reference dependencies into a new virtual environment. Requires Git,
+Validates the reference bundle against its provenance and the canonical pin and tree,
+checks Git objects and installs reference dependencies into a new virtual environment. Requires Git,
 Python and a fresh destination. Exports reference paths in GitHub Actions.
 .PARAMETER Bundle
-Fetched reference.bundle file containing the canonical pinned commit.
+reference.bundle containing the canonical pinned commit, provisioned from the GitHub
+mirror by Save-ReferenceSource.ps1 or manually fetched by Receive-Reference.ps1.
 .PARAMETER Directory
 Fresh destination for the upstream checkout and isolated Python virtual environment.
 .PARAMETER Python
 Python command or interpreter path used to create the virtual environment.
 Defaults to python.
 .PARAMETER Provenance
-Retrieval provenance JSON used to validate the pin, tree and bundle digest.
+Reference provenance JSON used to validate the pin, tree and bundle digest.
 Defaults to reference-provenance.json beside Bundle.
 .EXAMPLE
-.\Initialize-Reference.ps1 -Bundle ..\TestResults\reference-fetch\reference.bundle -Directory ..\TestResults\reference-python
+.\Initialize-Reference.ps1 -Bundle ..\TestResults\reference-source\reference.bundle -Directory ..\TestResults\reference-python
 #>
 [CmdletBinding()]
 param(
@@ -32,10 +33,11 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Compatibility\Support\Reference.ps1')
 $pin = Get-CompatibilityReferenceRevision
 $bundlePath = (Resolve-Path -LiteralPath $Bundle).Path
+$pinnedTree = Get-CompatibilityReferenceTree
 $provenanceData = Get-Content -LiteralPath $Provenance -Raw | ConvertFrom-Json
-if ($provenanceData.pin -ne $pin -or $provenanceData.networkBundleBytes -le 0 -or
+if ($provenanceData.pin -ne $pin -or $provenanceData.pinTree -ne $pinnedTree -or
     $provenanceData.bundleSha256 -ne (Get-FileHash -LiteralPath $bundlePath -Algorithm SHA256).Hash) {
-    throw 'Reference provenance pin, network transfer evidence or bundle digest is invalid.'
+    throw 'Reference provenance pin, pinned tree or bundle digest is invalid.'
 }
 if (Test-Path -LiteralPath $Directory) { throw 'Reference directory must be fresh.' }
 $null = New-Item -ItemType Directory -Path $Directory
@@ -49,7 +51,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Reference object integrity check failed.' }
 & git -C $checkout -c advice.detachedHead=false checkout --detach $pin
 if ($LASTEXITCODE -ne 0) { throw 'Reference bundle does not contain the pinned revision.' }
 $pinTree = & git -C $checkout rev-parse 'HEAD^{tree}'
-if ($LASTEXITCODE -ne 0 -or $provenanceData.pinTree -ne $pinTree) { throw 'Reference pinned tree does not match retrieval provenance.' }
+if ($LASTEXITCODE -ne 0 -or $pinTree -ne $pinnedTree) { throw 'Reference pinned tree does not match the canonical pinned tree.' }
 & $Python -m venv $venv
 if ($LASTEXITCODE -ne 0) { throw 'Reference venv creation failed.' }
 $interpreter = Join-Path $venv $(if ($IsWindows) { 'Scripts\python.exe' } else { 'bin\python' })

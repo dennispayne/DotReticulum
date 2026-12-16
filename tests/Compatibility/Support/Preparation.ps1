@@ -53,7 +53,6 @@ function Initialize-CompatibilityLocalRun {
         [string] $Implementation
     )
 
-    if ($Implementation -eq 'Upstream') { throw '-Prepare requires a DotReticulum candidate to retrieve the reference; use Both or DotReticulum.' }
     $null = Get-Command git -CommandType Application -ErrorAction Stop
     if (!$Python) { $Python = if ($IsWindows) { 'python' } else { 'python3' } }
     $Python = (Get-Command $Python -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
@@ -65,14 +64,17 @@ function Initialize-CompatibilityLocalRun {
     if (!$ReferenceDirectory) { $ReferenceDirectory = Join-Path $OutputDirectory 'reference' }
     $ReferenceDirectory = [IO.Path]::GetFullPath($ReferenceDirectory)
     if (Test-Path -LiteralPath $ReferenceDirectory) { throw 'Reference directory must be fresh.' }
-    if ($Application) {
+    if ($Application -and $Implementation -ne 'Upstream') {
         $Application = (Resolve-Path -LiteralPath $Application).Path
         if ([IO.Path]::GetExtension($Application) -eq '.dll') { throw '-Prepare requires a native Application, not a managed DLL.' }
     }
     $null = New-Item -ItemType Directory -Path $OutputDirectory
     Write-Host "Compatibility results: $OutputDirectory"
-    Write-Host 'This run retrieves upstream over Reticulum and installs pinned Python dependencies into an owned virtual environment.'
-    if (!$Application) { $Application = Publish-CompatibilityApplication (Join-Path $OutputDirectory 'native') }
+    Write-Host ('This run provisions the pinned upstream source from the GitHub comparison mirror, installs pinned Python ' +
+        'dependencies into an owned virtual environment and runs a local pinned upstream rngit host on loopback; ' +
+        'the hosted upstream node and public Reticulum gateways are not contacted.')
+    if ($Implementation -eq 'Upstream') { $Application = $null }
+    elseif (!$Application) { $Application = Publish-CompatibilityApplication (Join-Path $OutputDirectory 'native') }
     return @{
         Application = $Application; Python = $Python
         OutputDirectory = $OutputDirectory; ReferenceDirectory = $ReferenceDirectory

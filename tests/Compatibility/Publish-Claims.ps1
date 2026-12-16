@@ -223,7 +223,8 @@ function Get-ClaimsValidatedReferenceBundles {
         [Parameter(Mandatory)] [object[]] $Jobs,
         [Parameter(Mandatory)] [object[]] $ValidatedSourceJobs,
         [Parameter(Mandatory)] [string] $Directory,
-        [Parameter(Mandatory)] [string] $ReferencePin
+        [Parameter(Mandatory)] [string] $ReferencePin,
+        [Parameter(Mandatory)] [string] $ReferenceTree
     )
     $validated = @{}
     foreach ($artifact in $Inventory | Where-Object { !$_.expired -and $_.name -match '^reference-source-[1-9][0-9]*$' }) {
@@ -240,8 +241,11 @@ function Get-ClaimsValidatedReferenceBundles {
         $provenancePath = Get-ClaimsArtifactFile $download 'reference-provenance.json'
         if (!$bundle -or !$provenancePath) { throw "$($artifact.name) is missing its bundle or provenance JSON." }
         $provenance = Get-Content -LiteralPath $provenancePath -Raw | ConvertFrom-Json -AsHashtable
-        if ($provenance.pin -cne $ReferencePin -or $provenance.candidate -cne 'DotReticulum' -or
-            [long]$provenance.networkBundleBytes -le 0 -or
+        # Canonical source is provisioned from the GitHub comparison mirror; reject claimed hosted-node contact.
+        if ($provenance.pin -cne $ReferencePin -or $provenance.pinTree -cne $ReferenceTree -or
+            $provenance.source -cne 'github-mirror' -or
+            $provenance.hostedNodeContacted -isnot [bool] -or $provenance.hostedNodeContacted -or
+            $provenance.publisherAuthenticated -isnot [bool] -or $provenance.publisherAuthenticated -or
             $provenance.bundleSha256 -isnot [string] -or
             $provenance.bundleSha256 -cne (Get-FileHash -LiteralPath $bundle -Algorithm SHA256).Hash) {
             throw "Canonical reference bundle provenance failed validation for group $reportAttempt."
@@ -665,10 +669,13 @@ $pinSource = Join-Path ([IO.Path]::GetFullPath($SourceRoot)) 'tests\Interop\refe
 $pinMatch = [regex]::Match((Get-Content -LiteralPath $pinSource -Raw), '(?m)^PINNED_RNS_SHA\s*=\s*"([0-9a-f]{40})"')
 if (!$pinMatch.Success) { throw 'Tested source checkout has no canonical RNS reference pin.' }
 $referencePin = $pinMatch.Groups[1].Value
+$treeMatch = [regex]::Match((Get-Content -LiteralPath $pinSource -Raw), '(?m)^PINNED_RNS_TREE\s*=\s*"([0-9a-f]{40})"')
+if (!$treeMatch.Success) { throw 'Tested source checkout has no canonical RNS reference tree.' }
+$referenceTree = $treeMatch.Groups[1].Value
 $validatedBundles = @{}
 if ($sourceDisposition -cne 'Unavailable') {
     $validatedBundles = Get-ClaimsValidatedReferenceBundles -Inventory $artifacts -Jobs $jobs `
-        -ValidatedSourceJobs @($validatedSourceJobs) -Directory $workspacePath -ReferencePin $referencePin
+        -ValidatedSourceJobs @($validatedSourceJobs) -Directory $workspacePath -ReferencePin $referencePin -ReferenceTree $referenceTree
 }
 
 $platforms = [ordered]@{
