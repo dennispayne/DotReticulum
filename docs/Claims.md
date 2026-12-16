@@ -4,9 +4,9 @@ Tested commit: `63d5eec1776c8ce4b29a6a5a577c116c38061fe3`
 
 Pinned reference: `a29bfb51c468945c96a1ee22cae0114e993e2391`
 
-Test run: [`49896586776`](<https://github.com/dennispayne/DotReticulum/actions/runs/49896586776>) (attempt `1`)
+Test run: [`49896586776`](<https://github.com/dennispayne/DotReticulum/actions/runs/49896586776>) (attempt `2`)
 
-<!-- claims-publisher run=49896586776 attempt=1 commit=63d5eec1776c8ce4b29a6a5a577c116c38061fe3 -->
+<!-- claims-publisher run=49896586776 attempt=2 commit=63d5eec1776c8ce4b29a6a5a577c116c38061fe3 -->
 
 **Snapshot status:** the source Build did not include macOS; macOS builds only weekly, on include_macos dispatch and in releases, so those results are not run rather than unavailable.
 
