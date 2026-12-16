@@ -18,6 +18,26 @@ and skipped 97. `pwsh -NoProfile -File tests\Invoke-PesterTests.ps1 -ToolingOnly
 passed 206 and skipped 6 with Pester 6.2.0. These local runs do not establish
 public retrieval or live interoperability.
 
+Dependabot PRs #53, #57 and #58 updated the xUnit runner, .NET test SDK and
+System.IO.Ports. Their PR Build runs (`47748260532`, `49211224106`,
+`49211253140`) published on all three platforms. The combined changes passed
+`dotnet test DotReticulum.slnx -c Release --nologo -v quiet --logger
+"console;verbosity=minimal"` on Windows with 1,918 passed and 97 skipped.
+Deeper validation checkouts hit Windows Git path-length failures; the same
+suite passed from a shorter path without changing tests or Git settings.
+Physical serial operation was not exercised. The PRs merged at `c570c7a`,
+`9054422` and `ad762ac`, respectively; PR validation is not main Test
+acceptance.
+
+CodeQL's separate `analyze` and `init` updates (#54 and #55) failed all three
+language jobs because the configuration was produced by a different action
+version. PR #60 updates all three CodeQL action uses together and groups
+future Dependabot bumps. Its Static analysis run `49814934406` passed all
+three CodeQL jobs, PSScriptAnalyzer and the summary, and retained all four
+SARIF artifacts. The focused Pester 5.7.1 `StaticAnalysis.Tests.ps1` passed
+13 cases; `pwsh -NoProfile -File tools/Invoke-PowerShellAnalysis.ps1` found
+zero findings across 82 tracked files.
+
 ## Hosted reference link controls, 2026-12-06
 
 On Windows, three matched pairs of fresh native and pinned Python retrieval
