@@ -34,6 +34,24 @@ loopback evidence, not public-network retrieval. The `CheckNomadCitation` CI
 refusal has no automated test. On this host, running Pester 5.7.1 in-process
 alongside the user's 6.2.0 module produced unrelated assembly conflicts.
 
+### Integration guard output on Unix
+
+Test run `49879597983` retrieved the pinned reference and passed Compatibility
+on all three platforms. Windows Integration passed; Linux and macOS Integration
+each failed the same Pester assertion that checks the hosted-fetch guard.
+`Receive-Reference.ps1` correctly refused CI execution, but PowerShell's
+ANSI-colored, wrapped stderr split the expected phrase, so matching raw output
+was not portable. `Harness.Tests.ps1` now strips ANSI SGR sequences and
+normalizes whitespace before asserting the message.
+
+On Windows,
+`pwsh -NoProfile -Command '& { Import-Module Pester -RequiredVersion 6.2.0; $r = Invoke-Pester -Path ''tests\Compatibility\Support\Harness.Tests.ps1'' -PassThru; Write-Output "passed=$($r.PassedCount) failed=$($r.FailedCount) skipped=$($r.SkippedCount)"; if ($r.FailedCount -gt 0) { exit 1 } }'`
+passed 25, skipped 5 and failed 0. The focused CI-refusal case passed all
+three environment variants. `pwsh -NoProfile -File tools/Invoke-PowerShellAnalysis.ps1`
+analyzed 84 tracked PowerShell files with zero findings. The updated assertion
+has not yet run on GitHub Actions; the next hosted Test run is required to
+verify the Unix output normalization.
+
 ## Maintenance review, 2026-12-16
 
 Scheduled Test `49694542737` reused native artifacts built from `1011aa1`.
