@@ -9,8 +9,12 @@ T001 could not establish a link to the hosted destination on any of the three
 platforms. Reference-dependent cases remained unavailable;
 `RESOURCE-SPOOL-001` passed on all three. [Issue #59](https://github.com/dennispayne/DotReticulum/issues/59)
 tracks the intermittent retrieval failures, including earlier transfer stalls
-after ref listing and prior NomadNet warnings reported without preserved wording.
-No specific gateway, relay or endpoint was established as the cause.
+after ref listing. An archived December 7, 2026 NomadNet view of the Aleph Git
+repository page showed an identification requirement and warned that the
+operator may block identities used for bulk scraping. The notice explicitly
+welcomed ordinary clone, fetch, mirror and fork. It is an operator notice, not
+a transport error or evidence that a CI identity was blocked. No specific
+gateway, relay or endpoint was established as the cause.
 
 On Windows at `857f97e`, `dotnet build DotReticulum.slnx -c Release` passed
 without warnings and `dotnet test DotReticulum.slnx -c Release` passed 1,918
