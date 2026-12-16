@@ -69,6 +69,32 @@ public sealed partial class RnsdHost : IAsyncDisposable
         manager.InterfaceRemoved += TransportInterfaceRemoved;
         manager.InterfaceConnected += TransportInterfaceConnected;
         manager.InterfaceDisconnected += TransportInterfaceDisconnected;
+        manager.InterfaceUnrecoverable += InterfaceUnrecoverable;
+    }
+
+    /// <summary>
+    /// Terminates the process for <c>panic_on_interface_error</c>; replaceable so tests can observe the panic.
+    /// </summary>
+    internal Action<int> ProcessTerminator { get; set; } = Environment.Exit;
+
+    // Mirrors the upstream interface teardown/read-loop logging and RNS.panic() (exit status 255).
+    private void InterfaceUnrecoverable(IPacketInterface iface, Exception error, bool recovering)
+    {
+        lock (_lifecycleGate)
+        {
+            if (_disposeTask is not null || _lifetime.IsCancellationRequested) return;
+        }
+        var name = InterfaceName(iface);
+        _log(1, $"An interface error occurred for {name}, the contained exception was: {error.Message}");
+        _log(1, recovering
+            ? $"The interface {name} experienced an unrecoverable error and is now offline."
+            : $"The interface {name} experienced an unrecoverable error and is being torn down. Restart Reticulum to attempt to open this interface again.");
+        if (_configuration.PanicOnInterfaceError)
+        {
+            ProcessTerminator(255);
+            return;
+        }
+        if (recovering) _log(1, "Reticulum will attempt to reconnect the interface periodically.");
     }
 
     public TransportRouter Router { get; }

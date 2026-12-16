@@ -17,6 +17,7 @@ public sealed class PacketInterfaceManager : IAsyncDisposable
     private readonly Dictionary<ISpawningPacketInterface, Action<IPacketInterface>> _subscriptions = [];
     private readonly Dictionary<IReconnectingPacketInterface, Action> _connectionSubscriptions = [];
     private readonly Dictionary<IReconnectingPacketInterface, Action> _disconnectionSubscriptions = [];
+    private readonly Dictionary<IPacketInterfaceFailureReporting, Action<Exception, bool>> _failureSubscriptions = [];
     private readonly SemaphoreSlim _management = new(1, 1);
     private readonly bool _keepAlive;
     private bool _completed;
@@ -97,6 +98,12 @@ public sealed class PacketInterfaceManager : IAsyncDisposable
     public event Action<IPacketInterface>? InterfaceRemoved;
     public event Action<IPacketInterface>? InterfaceConnected;
     public event Action<IPacketInterface>? InterfaceDisconnected;
+
+    /// <summary>
+    /// Raised when a currently owned interface (top-level or child) reports an unrecoverable error through
+    /// <see cref="IPacketInterfaceFailureReporting"/>; never raised after detach or manager disposal begins.
+    /// </summary>
+    public event Action<IPacketInterface, Exception, bool>? InterfaceUnrecoverable;
 
     /// <summary>Configures broadcast/attached-interface selection; direct routed transmission is unaffected.</summary>
     public void SetInterfaceOutgoing(IPacketInterface iface, bool outgoing)
@@ -316,6 +323,32 @@ public sealed class PacketInterfaceManager : IAsyncDisposable
             _disconnectionSubscriptions.Add(reconnecting, disconnected);
             reconnecting.Disconnected += disconnected;
         }
+        if (iface is IPacketInterfaceFailureReporting failing)
+        {
+            Action<Exception, bool> failed = (error, recovering) => NotifyUnrecoverable(iface, error, recovering);
+            _failureSubscriptions.Add(failing, failed);
+            failing.UnrecoverableFailure += failed;
+        }
+    }
+
+    private void NotifyUnrecoverable(IPacketInterface iface, Exception error, bool recovering)
+    {
+        lock (_gate)
+        {
+            if (_disposeTask is not null || !_states.TryGetValue(iface, out var state) || state.Cancellation.IsCancellationRequested) return;
+        }
+        if (InterfaceUnrecoverable is not { } observers) return;
+        foreach (Action<IPacketInterface, Exception, bool> observer in observers.GetInvocationList())
+        {
+            try { observer(iface, error, recovering); }
+            catch (Exception observerError) { Report(iface, observerError); }
+        }
+    }
+
+    private void RemoveFailureSubscription(IPacketInterface iface)
+    {
+        if (iface is IPacketInterfaceFailureReporting failing && _failureSubscriptions.Remove(failing, out var failed))
+            failing.UnrecoverableFailure -= failed;
     }
 
     private void NotifyConnected(IPacketInterface iface)
@@ -411,6 +444,7 @@ public sealed class PacketInterfaceManager : IAsyncDisposable
                     reconnecting.Connected -= connected;
                 if (state.Interface is IReconnectingPacketInterface recovering && _disconnectionSubscriptions.Remove(recovering, out var disconnected))
                     recovering.Disconnected -= disconnected;
+                RemoveFailureSubscription(state.Interface);
             }
         }
         var errors = new List<Exception>();
@@ -807,6 +841,7 @@ public sealed class PacketInterfaceManager : IAsyncDisposable
                     _interfaces.Remove(iface);
                     _children.Remove(iface);
                     ownsCleanup = _states.Remove(iface);
+                    if (ownsCleanup) RemoveFailureSubscription(iface);
                 }
 
                 if (ownsCleanup) try
@@ -876,6 +911,8 @@ public sealed class PacketInterfaceManager : IAsyncDisposable
                 _connectionSubscriptions.Clear();
                 foreach (var (iface, handler) in _disconnectionSubscriptions) iface.Disconnected -= handler;
                 _disconnectionSubscriptions.Clear();
+                foreach (var (iface, handler) in _failureSubscriptions) iface.UnrecoverableFailure -= handler;
+                _failureSubscriptions.Clear();
             }
 
             foreach (var iface in toDispose)

@@ -129,6 +129,8 @@ public sealed record RnsdConfig(bool EnableTransport, int LogLevel, IReadOnlyLis
     public bool EnableRemoteManagement { get; init; }
     public bool RespondToProbes { get; init; }
     public bool UseImplicitProof { get; init; } = true;
+    /// <summary>Upstream <c>panic_on_interface_error</c>: exit with status 255 on an unrecoverable owned-interface error.</summary>
+    public bool PanicOnInterfaceError { get; init; }
     public bool EnableInterfaceManagement { get; init; } = true;
     public IReadOnlyList<byte[]> RemoteManagementAllowed { get; init; } = [];
     public IReadOnlyDictionary<string, string> ReticulumOptions { get; init; } = new Dictionary<string, string>();
@@ -238,7 +240,7 @@ public static partial class RnsdConfigParser
         }
 
         ValidateKeys(reticulum, "reticulum",
-            $"enable_transport static_transport_identity share_instance instance_name shared_instance_type shared_instance_port instance_control_port rpc_key network_identity enable_remote_management enable_interface_management remote_management_allowed respond_to_probes use_implicit_proof discover_interfaces required_discovery_value interface_discovery_sources autoconnect_discovered_interfaces autoconnect_unverified_implementations autoconnect_interface_mode autoconnect_interface_gravity autoconnect_announces_to_internal publish_blackhole blackhole_sources blackhole_update_interval {RoutingGlobalKeys}");
+            $"enable_transport static_transport_identity share_instance instance_name shared_instance_type shared_instance_port instance_control_port rpc_key network_identity enable_remote_management enable_interface_management remote_management_allowed respond_to_probes use_implicit_proof panic_on_interface_error discover_interfaces required_discovery_value interface_discovery_sources autoconnect_discovered_interfaces autoconnect_unverified_implementations autoconnect_interface_mode autoconnect_interface_gravity autoconnect_announces_to_internal publish_blackhole blackhole_sources blackhole_update_interval {RoutingGlobalKeys}");
         ValidateKeys(logging, "logging", "loglevel logtimestamps");
         var enableTransport = reticulum.TryGetValue("enable_transport", out var et) && ParseBool(et, "enable_transport");
         var routing = ParseRouting(reticulum);
@@ -412,6 +414,7 @@ public static partial class RnsdConfigParser
             EnableRemoteManagement = Bool("enable_remote_management"),
             RespondToProbes = Bool("respond_to_probes"),
             UseImplicitProof = Bool("use_implicit_proof", true),
+            PanicOnInterfaceError = Bool("panic_on_interface_error"),
             EnableInterfaceManagement = Bool("enable_interface_management", true),
             RemoteManagementAllowed = Hashes(reticulum, "remote_management_allowed"),
             SharedInstance = new SharedInstanceOptions

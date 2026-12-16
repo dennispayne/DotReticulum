@@ -7,7 +7,7 @@ using DotReticulum.Core;
 namespace DotReticulum.Interfaces;
 
 /// <summary>Owned asynchronous KISS TNC transport. No device is opened until StartAsync.</summary>
-public class KissPacketInterface : IReconnectingPacketInterface, IPacketInterfaceDiagnostics
+public class KissPacketInterface : IReconnectingPacketInterface, IPacketInterfaceDiagnostics, IPacketInterfaceFailureReporting
 {
     private sealed class Connection(Stream stream, IDisposable? owner)
     {
@@ -59,6 +59,7 @@ public class KissPacketInterface : IReconnectingPacketInterface, IPacketInterfac
     public event Action? Connected;
     public event Action? Disconnected;
     public event Action<Exception>? Faulted;
+    public event Action<Exception, bool>? UnrecoverableFailure;
 
     /// <summary>Owns the supplied stream, including disposal before StartAsync. A single stream cannot reconnect.</summary>
     public KissPacketInterface(Stream duplexStream, KissOptions? options = null)
@@ -189,6 +190,7 @@ public class KissPacketInterface : IReconnectingPacketInterface, IPacketInterfac
                 if (_stop.IsCancellationRequested) break;
                 failure ??= new EndOfStreamException("KISS byte stream closed.");
                 Report(failure);
+                ReportUnrecoverable(failure, _canReconnect);
                 Notify(Disconnected);
                 if (!_canReconnect) { terminalError = failure; break; }
                 while (!_stop.IsCancellationRequested)
@@ -524,6 +526,17 @@ public class KissPacketInterface : IReconnectingPacketInterface, IPacketInterfac
         foreach (Action<Exception> observer in observers.GetInvocationList())
         {
             try { observer(error); }
+            catch (Exception observerError) { ObserverFailed(observerError); }
+        }
+    }
+
+    // Upstream KISSInterface/AX25KISSInterface.read_loop() treat loss of an open device as unrecoverable.
+    private void ReportUnrecoverable(Exception error, bool recovering)
+    {
+        if (UnrecoverableFailure is not { } observers) return;
+        foreach (Action<Exception, bool> observer in observers.GetInvocationList())
+        {
+            try { observer(error, recovering); }
             catch (Exception observerError) { ObserverFailed(observerError); }
         }
     }

@@ -4,7 +4,7 @@ using DotReticulum.Core;
 namespace DotReticulum.Interfaces;
 
 /// <summary>Owns one RNode device and exposes each configured radio as an independently routed child.</summary>
-public sealed class RNodeMultiPacketInterface : ISpawningPacketInterface, IPacketInterfaceDiagnostics
+public sealed class RNodeMultiPacketInterface : ISpawningPacketInterface, IPacketInterfaceDiagnostics, IPacketInterfaceFailureReporting
 {
     private readonly RNodeDevice _device;
     private int _started;
@@ -33,6 +33,7 @@ public sealed class RNodeMultiPacketInterface : ISpawningPacketInterface, IPacke
     public bool SendsThroughChildren => true;
     public event Action<IPacketInterface>? ChildConnected;
     public event Action<Exception>? Faulted { add => _device.Faulted += value; remove => _device.Faulted -= value; }
+    public event Action<Exception, bool>? UnrecoverableFailure { add => _device.UnrecoverableFailure += value; remove => _device.UnrecoverableFailure -= value; }
 
     public async ValueTask StartAsync(CancellationToken cancellationToken)
     {

@@ -42,6 +42,19 @@ public interface IReconnectingPacketInterface : IPacketInterface
     event Action? Disconnected;
 }
 
+/// <summary>
+/// A bearer that reports the reference implementation's "unrecoverable interface error" point, for example an initiator
+/// exhausting its reconnection budget, failing a transmit, or losing its device. Never raised for disposal or cancellation.
+/// </summary>
+public interface IPacketInterfaceFailureReporting
+{
+    /// <summary>
+    /// Raised at the unrecoverable-error point. <c>Recovering</c> is true when the bearer will keep trying to reopen
+    /// itself (serial-style devices) and false when it has been torn down permanently (exhausted initiators).
+    /// </summary>
+    event Action<Exception, bool>? UnrecoverableFailure;
+}
+
 /// <summary>Source-specific child selection and accounting exceptions; ownership still belongs to the parent.</summary>
 public interface IPacketInterfaceChildPolicy
 {

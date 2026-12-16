@@ -6,7 +6,7 @@ using DotReticulum.Core;
 namespace DotReticulum.Interfaces;
 
 /// <summary>Serial HDLC with alternating delimiters, idle expiry and optional owned-port reconnection.</summary>
-public sealed class SerialPacketInterface : IReconnectingPacketInterface, IPacketInterfaceDiagnostics
+public sealed class SerialPacketInterface : IReconnectingPacketInterface, IPacketInterfaceDiagnostics, IPacketInterfaceFailureReporting
 {
     private readonly Func<CancellationToken, ValueTask<(Stream Stream, IDisposable? Owner)>> _open;
     private readonly bool _reconnect;
@@ -103,6 +103,7 @@ public sealed class SerialPacketInterface : IReconnectingPacketInterface, IPacke
     public bool IsConnected { get { lock (_gate) return !_disposed && _endpoint is { IsConnected: true }; } }
     public event Action? Connected;
     public event Action? Disconnected;
+    public event Action<Exception, bool>? UnrecoverableFailure;
 
     public async ValueTask StartAsync(CancellationToken cancellationToken)
     {
@@ -184,12 +185,13 @@ public sealed class SerialPacketInterface : IReconnectingPacketInterface, IPacke
                     catch (Exception error) when (IsConnectionFailure(error) && !token.IsCancellationRequested) { Report(error); }
                     continue;
                 }
+                Exception? lost = null;
                 try
                 {
                     await foreach (var frame in endpoint.ReceiveAsync(token).ConfigureAwait(false))
                         await _received.Writer.WriteAsync(frame, token).ConfigureAwait(false);
                 }
-                catch (Exception error) when (IsConnectionFailure(error) && !token.IsCancellationRequested) { Report(error); }
+                catch (Exception error) when (IsConnectionFailure(error) && !token.IsCancellationRequested) { lost = error; Report(error); }
                 finally
                 {
                     lock (_gate)
@@ -197,7 +199,12 @@ public sealed class SerialPacketInterface : IReconnectingPacketInterface, IPacke
                         if (ReferenceEquals(_endpoint, endpoint)) _endpoint = null;
                     }
                     await endpoint.DisposeAsync().ConfigureAwait(false);
-                    if (!token.IsCancellationRequested) Notify(Disconnected);
+                    if (!token.IsCancellationRequested)
+                    {
+                        // Upstream SerialInterface.read_loop() treats loss of an open port as unrecoverable before reconnecting.
+                        ReportUnrecoverable(lost ?? new IOException("The serial device closed."));
+                        Notify(Disconnected);
+                    }
                 }
             }
             _received.Writer.TryComplete();
@@ -207,6 +214,16 @@ public sealed class SerialPacketInterface : IReconnectingPacketInterface, IPacke
         {
             Report(error);
             _received.Writer.TryComplete(error);
+        }
+    }
+
+    private void ReportUnrecoverable(Exception error)
+    {
+        if (UnrecoverableFailure is not { } observers) return;
+        foreach (Action<Exception, bool> observer in observers.GetInvocationList())
+        {
+            try { observer(error, true); }
+            catch (Exception observerError) { Report(observerError); }
         }
     }
 

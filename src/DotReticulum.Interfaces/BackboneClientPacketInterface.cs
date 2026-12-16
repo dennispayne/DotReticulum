@@ -7,7 +7,7 @@ using DotReticulum.Core;
 namespace DotReticulum.Interfaces;
 
 /// <summary>A persistent Linux/Android Backbone initiator with bounded per-connection queues.</summary>
-public sealed class BackboneClientPacketInterface : IReconnectingPacketInterface, IPacketInterfaceDiagnostics, IPacketInterfaceIngressFeedback
+public sealed class BackboneClientPacketInterface : IReconnectingPacketInterface, IPacketInterfaceDiagnostics, IPacketInterfaceIngressFeedback, IPacketInterfaceFailureReporting
 {
     private readonly string _host;
     private readonly int _port;
@@ -45,6 +45,7 @@ public sealed class BackboneClientPacketInterface : IReconnectingPacketInterface
     public bool IsConnected { get { lock (_gate) return _disposeTask is null && _endpoint is { IsConnected: true }; } }
     public event Action? Connected;
     public event Action? Disconnected;
+    public event Action<Exception, bool>? UnrecoverableFailure;
 
     public void SetIngressQueue(PacketInterfaceIngressQueue queue)
     {
@@ -126,7 +127,11 @@ public sealed class BackboneClientPacketInterface : IReconnectingPacketInterface
                 if (endpoint is null)
                 {
                     if (_options.MaximumReconnectAttempts is { } max && attempts >= max)
-                        throw new IOException("Maximum Backbone reconnection attempts reached.");
+                    {
+                        var exhausted = new IOException("Maximum Backbone reconnection attempts reached.");
+                        ReportUnrecoverable(exhausted);
+                        throw exhausted;
+                    }
                     await Task.Delay(_options.ReconnectDelay, _lifetime.Token).ConfigureAwait(false);
                     attempts++;
                     Interlocked.Increment(ref _attempts);
@@ -194,6 +199,16 @@ public sealed class BackboneClientPacketInterface : IReconnectingPacketInterface
     }
 
     private static void Report(Exception error) => System.Diagnostics.Trace.TraceError("Backbone initiator: {0}", error);
+
+    private void ReportUnrecoverable(Exception error)
+    {
+        if (UnrecoverableFailure is not { } observers) return;
+        foreach (Action<Exception, bool> observer in observers.GetInvocationList())
+        {
+            try { observer(error, false); }
+            catch (Exception observerError) { Report(observerError); }
+        }
+    }
     private static void Notify(Action? handlers)
     {
         if (handlers is null) return;

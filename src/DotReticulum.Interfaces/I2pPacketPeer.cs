@@ -5,7 +5,7 @@ using DotReticulum.Core;
 namespace DotReticulum.Interfaces;
 
 /// <summary>One independent I2P stream. Initiators retain this interface identity across reconnection.</summary>
-public sealed class I2pPacketPeer : IReconnectingPacketInterface, IPacketInterfaceDiagnostics, IPacketInterfaceChildPolicy
+public sealed class I2pPacketPeer : IReconnectingPacketInterface, IPacketInterfaceDiagnostics, IPacketInterfaceChildPolicy, IPacketInterfaceFailureReporting
 {
     private readonly I2pPacketInterface _parent;
     private readonly I2pPacketInterfaceOptions _options;
@@ -55,6 +55,7 @@ public sealed class I2pPacketPeer : IReconnectingPacketInterface, IPacketInterfa
     public bool IsConnected { get { lock (_gate) return _connected && _dispose is null; } }
     public event Action? Connected;
     public event Action? Disconnected;
+    public event Action<Exception, bool>? UnrecoverableFailure;
 
     internal void Begin(I2pSamConnection? accepted = null)
     {
@@ -138,7 +139,11 @@ public sealed class I2pPacketPeer : IReconnectingPacketInterface, IPacketInterfa
                         await CloseSessionAsync().ConfigureAwait(false);
                 }
                 if (_lifetime.IsCancellationRequested || !IsInitiator) break;
-                if (_options.MaxReconnectAttempts is { } maximum && attempts >= maximum) break;
+                if (_options.MaxReconnectAttempts is { } maximum && attempts >= maximum)
+                {
+                    ReportUnrecoverable(new IOException($"I2P reconnect limit of {maximum} attempts reached."), recovering: false);
+                    break;
+                }
                 attempts++;
                 Interlocked.Increment(ref _reconnects);
                 SetPhase("reconnect_delay");
@@ -347,14 +352,26 @@ public sealed class I2pPacketPeer : IReconnectingPacketInterface, IPacketInterfa
                 if (!IsInitiator) _parent.RecordTraffic(true, frame.Length);
                 Interlocked.Exchange(ref _lastWrite, Environment.TickCount64);
             }
-            catch
+            catch (Exception error)
             {
                 // A cancelled partial frame must never be followed by another frame on this stream.
                 await connection.DisposeAsync().ConfigureAwait(false);
+                if (!linked.IsCancellationRequested && error is IOException or System.Net.Sockets.SocketException) ReportUnrecoverable(error, recovering: true);
                 throw;
             }
         }
         finally { _writes.Release(); }
+    }
+
+    // Upstream I2PInterfacePeer.teardown() panics only for initiators; accepted peers never report.
+    private void ReportUnrecoverable(Exception error, bool recovering)
+    {
+        if (!IsInitiator || _lifetime.IsCancellationRequested || UnrecoverableFailure is not { } observers) return;
+        foreach (Action<Exception, bool> observer in observers.GetInvocationList())
+        {
+            try { observer(error, recovering); }
+            catch (Exception observerError) { _parent.Report(observerError); }
+        }
     }
 
     private void Notify(Action? handlers)

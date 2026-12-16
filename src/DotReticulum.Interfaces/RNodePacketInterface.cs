@@ -4,7 +4,7 @@ using DotReticulum.Core;
 namespace DotReticulum.Interfaces;
 
 /// <summary>Single-radio RNode. Opening and all device writes are deferred until explicit start.</summary>
-public sealed class RNodePacketInterface : IReconnectingPacketInterface, IPacketInterfaceDiagnostics, IPacketInterfacePhysicalLayer
+public sealed class RNodePacketInterface : IReconnectingPacketInterface, IPacketInterfaceDiagnostics, IPacketInterfacePhysicalLayer, IPacketInterfaceFailureReporting
 {
     private readonly RNodeDevice _device;
     private RNodeSubinterface Radio => _device.Radios[0];
@@ -36,6 +36,7 @@ public sealed class RNodePacketInterface : IReconnectingPacketInterface, IPacket
     public event Action? Connected { add => _device.Connected += value; remove => _device.Connected -= value; }
     public event Action? Disconnected { add => _device.Disconnected += value; remove => _device.Disconnected -= value; }
     public event Action<Exception>? Faulted { add => _device.Faulted += value; remove => _device.Faulted -= value; }
+    public event Action<Exception, bool>? UnrecoverableFailure { add => _device.UnrecoverableFailure += value; remove => _device.UnrecoverableFailure -= value; }
     public ValueTask StartAsync(CancellationToken cancellationToken) => _device.StartAsync(cancellationToken);
     public IAsyncEnumerable<ReadOnlyMemory<byte>> ReceiveAsync(CancellationToken cancellationToken) => Radio.ReceiveAsync(cancellationToken);
     public IAsyncEnumerable<ReceivedFrame> ReceiveFramesAsync(CancellationToken cancellationToken) => Radio.ReceiveFramesAsync(cancellationToken);

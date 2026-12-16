@@ -239,7 +239,6 @@ public sealed class RnsdConfigurationParityTests : IDisposable
 
     [Theory]
     [InlineData("[reticulum]\nqlen_in_unknown=1")]
-    [InlineData("[reticulum]\npanic_on_interface_error=yes")]
     [InlineData("[logging]\ncompact_log_fmt=yes")]
     [InlineData("[other]\na=b")]
     [InlineData("[interfaces]\n[[X]]\ntype=TCPServerInterface\nenabled=yes\nlisten_port=4242\nkiss_framing=yes")]

@@ -118,6 +118,7 @@ internal sealed class RNodeDevice
     internal event Action? Connected;
     internal event Action? Disconnected;
     internal event Action<Exception>? Faulted;
+    internal event Action<Exception, bool>? UnrecoverableFailure;
 
     internal static Func<CancellationToken, ValueTask<Connection>> StreamFactory(Func<CancellationToken, ValueTask<Stream>> open)
     {
@@ -252,8 +253,9 @@ internal sealed class RNodeDevice
         {
             using var beaconStop = CancellationTokenSource.CreateLinkedTokenSource(session.Token);
             var beacon = BeaconAsync(session, beaconStop.Token);
+            Exception? lost = null;
             try { await session.Reader.ConfigureAwait(false); }
-            catch (Exception exception) when (!_stop.IsCancellationRequested) { Report(exception); }
+            catch (Exception exception) when (!_stop.IsCancellationRequested) { lost = exception; Report(exception); }
             finally
             {
                 beaconStop.Cancel();
@@ -265,6 +267,8 @@ internal sealed class RNodeDevice
             session.Online = false;
             session.Cancel();
             foreach (var radio in Radios) radio.SetConnected(false);
+            // Upstream RNodeInterface/RNodeMultiInterface.read_loop() treat loss of an open device as unrecoverable.
+            ReportUnrecoverable(lost ?? new IOException("RNode device connection closed."), _canReconnect);
             Notify(Disconnected);
             await CloseAsync(session).ConfigureAwait(false);
             lock (_gate) if (ReferenceEquals(_session, session)) _session = null;
@@ -752,6 +756,14 @@ internal sealed class RNodeDevice
         if (Faulted is not { } observers) return;
         foreach (Action<Exception> observer in observers.GetInvocationList())
             try { observer(exception); }
+            catch (Exception error) { ReportObserver(error); }
+    }
+
+    private void ReportUnrecoverable(Exception exception, bool recovering)
+    {
+        if (UnrecoverableFailure is not { } observers) return;
+        foreach (Action<Exception, bool> observer in observers.GetInvocationList())
+            try { observer(exception, recovering); }
             catch (Exception error) { ReportObserver(error); }
     }
 

@@ -78,16 +78,33 @@ public sealed class StreamTests
         await using var client = new TcpClientPacketInterface("127.0.0.1", port, reconnect: true,
             maxReconnectAttempts: maximum, reconnectDelay: TimeSpan.FromMilliseconds(5),
             connectTimeout: TimeSpan.FromMilliseconds(200));
+        var failures = new List<bool>();
+        client.UnrecoverableFailure += (_, recovering) => { lock (failures) failures.Add(recovering); };
         await client.StartAsync(default);
         using var timeout = new CancellationTokenSource(Patience);
         await using var receiver = client.ReceiveAsync(timeout.Token).GetAsyncEnumerator();
         Assert.False(await receiver.MoveNextAsync());
+        lock (failures) Assert.Equal([false], failures);
         var expected = Vectors.GetProperty("retry_limits").EnumerateArray().Single(
             item => item.GetProperty("maximum").GetInt32() == maximum).GetProperty("connect_calls").GetInt32();
         Assert.Equal(expected, client.GetDiagnostics()["reconnect_attempts"]);
         Assert.Contains("limit", Assert.IsType<string>(client.GetDiagnostics()["last_error"]));
         await client.SendAsync(MakePacket(1), default);
         Assert.Equal(1L, client.GetDiagnostics()["offline_sends"]);
+    }
+
+    [Fact]
+    public async Task DisposingAReconnectingClientDoesNotReportAnUnrecoverableFailure()
+    {
+        using var offline = ReserveOfflineTcpPort();
+        var port = ((IPEndPoint)offline.LocalEndPoint!).Port;
+        var client = new TcpClientPacketInterface("127.0.0.1", port, reconnect: true,
+            maxReconnectAttempts: 1, reconnectDelay: TimeSpan.FromSeconds(30), connectTimeout: TimeSpan.FromMilliseconds(200));
+        var failures = 0;
+        client.UnrecoverableFailure += (_, _) => Interlocked.Increment(ref failures);
+        await client.StartAsync(default);
+        await client.DisposeAsync();
+        Assert.Equal(0, Volatile.Read(ref failures));
     }
 
     [Fact]

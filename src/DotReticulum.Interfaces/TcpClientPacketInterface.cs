@@ -10,7 +10,7 @@ namespace DotReticulum.Interfaces;
 /// HDLC TCP bearer. Reconnection is opt-in for standalone library callers; the daemon enables it.
 /// Reconnecting interfaces retain their identity, discard offline sends and bound received packets with backpressure.
 /// </summary>
-public sealed class TcpClientPacketInterface : IReconnectingPacketInterface, IPacketInterfaceDiagnostics
+public sealed class TcpClientPacketInterface : IReconnectingPacketInterface, IPacketInterfaceDiagnostics, IPacketInterfaceFailureReporting
 {
     private readonly string _host;
     private readonly int _port;
@@ -70,6 +70,7 @@ public sealed class TcpClientPacketInterface : IReconnectingPacketInterface, IPa
     public bool IsConnected { get { lock (_gate) return !_disposed && _endpoint is { IsConnected: true }; } }
     public event Action? Connected;
     public event Action? Disconnected;
+    public event Action<Exception, bool>? UnrecoverableFailure;
 
     public async ValueTask StartAsync(CancellationToken cancellationToken)
     {
@@ -181,6 +182,7 @@ public sealed class TcpClientPacketInterface : IReconnectingPacketInterface, IPa
                     {
                         var exhausted = new IOException($"TCP reconnect limit of {maximum} attempts reached.");
                         RecordFailure(exhausted);
+                        ReportUnrecoverable(exhausted, recovering: false);
                         break;
                     }
                     await Task.Delay(_reconnectDelay, token).ConfigureAwait(false);
@@ -266,6 +268,8 @@ public sealed class TcpClientPacketInterface : IReconnectingPacketInterface, IPa
         catch (Exception error) when (IsConnectionFailure(error) && !cancellationToken.IsCancellationRequested)
         {
             RecordFailure(error);
+            // An endpoint already disposed by the receive path is a recognized offline race, not a send failure.
+            if (!_lifetime.IsCancellationRequested && error is not ObjectDisposedException) ReportUnrecoverable(error, recovering: _reconnect);
             await endpoint.DisposeAsync().ConfigureAwait(false);
             throw;
         }
@@ -277,6 +281,16 @@ public sealed class TcpClientPacketInterface : IReconnectingPacketInterface, IPa
     {
         Volatile.Write(ref _lastError, error.Message);
         Report(error);
+    }
+
+    private void ReportUnrecoverable(Exception error, bool recovering)
+    {
+        if (UnrecoverableFailure is not { } observers) return;
+        foreach (Action<Exception, bool> observer in observers.GetInvocationList())
+        {
+            try { observer(error, recovering); }
+            catch (Exception observerError) { RecordFailure(observerError); }
+        }
     }
 
     public IReadOnlyDictionary<string, object?> GetDiagnostics()

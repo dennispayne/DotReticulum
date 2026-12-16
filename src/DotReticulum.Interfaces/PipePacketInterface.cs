@@ -15,7 +15,7 @@ public sealed record PipePacketInterfaceOptions
 }
 
 /// <summary>Runs an explicitly named executable, exchanging bounded HDLC frames over its binary stdin/stdout.</summary>
-public sealed class PipePacketInterface : IReconnectingPacketInterface, IPacketInterfaceDiagnostics
+public sealed class PipePacketInterface : IReconnectingPacketInterface, IPacketInterfaceDiagnostics, IPacketInterfaceFailureReporting
 {
     private readonly string _executable;
     private readonly string[] _arguments;
@@ -67,6 +67,7 @@ public sealed class PipePacketInterface : IReconnectingPacketInterface, IPacketI
     }
     public event Action? Connected;
     public event Action? Disconnected;
+    public event Action<Exception, bool>? UnrecoverableFailure;
 
     public ValueTask StartAsync(CancellationToken cancellationToken)
     {
@@ -152,12 +153,23 @@ public sealed class PipePacketInterface : IReconnectingPacketInterface, IPacketI
                 {
                     await ReadProcessAsync(process, _lifetime.Token).ConfigureAwait(false);
                     if (!_lifetime.IsCancellationRequested)
-                        Report(new IOException(process.HasExited
-                            ? $"Pipe child exited with status {process.ExitCode}."
-                            : "Pipe child closed its output before exiting."));
+                    {
+                        if (await HasExitedAsync(process).ConfigureAwait(false))
+                            Report(new IOException($"Pipe child exited with status {process.ExitCode}."));
+                        else
+                        {
+                            // Upstream PipeInterface.read_loop() raises (and may panic) when output closes while the child lives.
+                            var closed = new IOException("Pipe child closed its output before exiting.");
+                            Report(closed);
+                            ReportUnrecoverable(closed);
+                        }
+                    }
                 }
                 catch (Exception error) when (!_lifetime.IsCancellationRequested && error is IOException or ObjectDisposedException)
-                { Report(error); }
+                {
+                    Report(error);
+                    ReportUnrecoverable(error);
+                }
                 finally
                 {
                     lock (_gate) if (ReferenceEquals(_process, process)) _process = null;
@@ -274,6 +286,27 @@ public sealed class PipePacketInterface : IReconnectingPacketInterface, IPacketI
         var message = error.GetType().Name + ": " + error.Message;
         lock (_gate) _lastError = message[..Math.Min(message.Length, 4096)];
         Trace.TraceError("Pipe interface: {0}", error);
+    }
+
+    private static async Task<bool> HasExitedAsync(Process process)
+    {
+        if (process.HasExited) return true;
+        // A child exiting normally closes stdout just before it is reaped; allow a short bounded settle.
+        using var settle = new CancellationTokenSource(TimeSpan.FromMilliseconds(250));
+        try { await process.WaitForExitAsync(settle.Token).ConfigureAwait(false); }
+        catch (OperationCanceledException) { }
+        catch (InvalidOperationException) { }
+        return process.HasExited;
+    }
+
+    private void ReportUnrecoverable(Exception error)
+    {
+        if (_lifetime.IsCancellationRequested || UnrecoverableFailure is not { } observers) return;
+        foreach (Action<Exception, bool> observer in observers.GetInvocationList())
+        {
+            try { observer(error, true); }
+            catch (Exception observerError) { Report(observerError); }
+        }
     }
 
     private void Notify(Action? handlers)

@@ -73,11 +73,45 @@ Describe 'Daemon configuration and logging processes' -Tag E2E, Runtime {
 
     It 'does not silently accept ineffective configuration controls' -Tag 'Contract:UTIL-RNSD-002' {
         $config = New-Item -ItemType Directory -Path (Join-Path $workspace 'unsupported')
-        "[reticulum]`npanic_on_interface_error=yes`n" | Set-Content -LiteralPath (Join-Path $config.FullName 'config')
+        "[logging]`ncompact_log_fmt=yes`n" | Set-Content -LiteralPath (Join-Path $config.FullName 'config')
         $result = Invoke-Rnsd @('--config', $config.FullName)
         $result.Code | Should -Be 1
-        $result.Error | Should -Match 'panic_on_interface_error.*unsupported'
+        $result.Error | Should -Match 'compact_log_fmt.*unsupported'
         Test-Path -LiteralPath (Join-Path $config.FullName 'storage\transport_identity') | Should -BeFalse
+    }
+
+    It 'panics with exit status 255 when an enabled TCP client exhausts its reconnect attempts' -Tag 'Contract:UTIL-RNSD-002' {
+        $config = New-Item -ItemType Directory -Path (Join-Path $workspace 'panic-yes')
+        $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+        $listener.Start()
+        $port = $listener.LocalEndpoint.Port
+        $listener.Stop()
+        "[reticulum]`nshare_instance=no`npanic_on_interface_error=yes`n[logging]`nloglevel=4`n[interfaces]`n[[Unreachable]]`ntype=TCPClientInterface`nenabled=yes`ntarget_host=127.0.0.1`ntarget_port=$port`nmax_reconnect_tries=0`n" |
+            Set-Content -LiteralPath (Join-Path $config.FullName 'config')
+        $result = Invoke-Rnsd @('--config', $config.FullName, '--service')
+        $result.Code | Should -Be 255 -Because $result.Error
+        $log = [IO.File]::ReadAllText((Join-Path $config.FullName 'logfile'))
+        $log | Should -Match 'Unreachable.*is being torn down\. Restart Reticulum to attempt to open this interface again\.'
+        $log | Should -Not -Match 'Shutting down'
+    }
+
+    It 'keeps running after the same unrecoverable TCP client failure when panic_on_interface_error is No' -Tag 'Contract:UTIL-RNSD-002' {
+        $config = New-Item -ItemType Directory -Path (Join-Path $workspace 'panic-no')
+        $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+        $listener.Start()
+        $port = $listener.LocalEndpoint.Port
+        $listener.Stop()
+        "[reticulum]`nshare_instance=no`npanic_on_interface_error = No`n[logging]`nloglevel=4`n[interfaces]`n[[Unreachable]]`ntype=TCPClientInterface`nenabled=yes`ntarget_host=127.0.0.1`ntarget_port=$port`nmax_reconnect_tries=0`n" |
+            Set-Content -LiteralPath (Join-Path $config.FullName 'config')
+        $log = Join-Path $config.FullName 'logfile'
+        $peer = Start-TestProcess $executable ($prefix + @('rnsd', '--config', $config.FullName, '--service'))
+        try {
+            Wait-RnsdLog $peer $log 'Unreachable.*is being torn down'
+            Wait-RnsdLog $peer $log 'rnsd ready'
+            Start-Sleep -Milliseconds 500
+            $peer.Process.HasExited | Should -BeFalse
+        }
+        finally { Stop-TestProcess $peer }
     }
 
     It 'creates missing directory configuration without silently opting into network discovery' -Tag 'Contract:UTIL-RNSD-002' {

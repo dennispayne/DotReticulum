@@ -142,7 +142,7 @@ Unknown types are errors when enabled and ignored when disabled. A registered ty
 
 Statically compiled extensions can be registered through `Runtime.InterfaceFactoryRegistry`. Parsing requires that registry and validates each factory's declared option names. The daemon does not execute upstream Python files from `<config>/interfaces`.
 
-Unrecognized or ineffective controls are rejected, including `panic_on_interface_error`, because native top-level and child failure ownership is fixed. Type-specific settings are validated against their bearer and never silently applied to unrelated types. Generic `outgoing=no` controls interface selection, not known-path or explicit low-level sends; see [interface policy](interface-policy.md).
+Unrecognized or ineffective controls are rejected. `[reticulum] panic_on_interface_error` is a boolean (default `No`; non-boolean values are configuration errors); see [Panic on interface error](#panic-on-interface-error). Type-specific settings are validated against their bearer and never silently applied to unrelated types. Generic `outgoing=no` controls interface selection, not known-path or explicit low-level sends; see [interface policy](interface-policy.md).
 
 ### Interface access codes
 
@@ -251,7 +251,7 @@ This shell replaces upstream's `code.interact(local=globals())` so the daemon ca
 - `-c`, `-?`, config-file paths and `--allow-discovery-commands` are native extensions.
 - The interactive shell is a fixed command set, not a Python REPL.
 - Version output identifies DotReticulum and its pinned reference; it does not impersonate upstream.
-- Unknown modes, unknown sections and ineffective controls such as `panic_on_interface_error` are rejected rather than ignored.
+- Unknown modes, unknown sections and ineffective controls such as `[logging] compact_log_fmt` are rejected rather than ignored.
 - `interface_mode=gateway` and `interface_mode=internal` work without reproducing the pinned Python branch's erroneous `mode` key lookup.
 - Interface extensions are statically compiled and registered; Python files in `<config>/interfaces` are not executed.
 - Discovery metadata commands can run on Windows when explicitly authorized. The pinned Python implementation disables them there.
@@ -274,3 +274,32 @@ The CLI contract is audited against `RNS/Utilities/rnsd.py` (`main`, `program_se
 Windows NativeAOT and actual-primary probe and receipt checks exercise both proof formats, both directions, a native transport hop and an abrupt identity-preserving restart; see the development history for exact scope and commands. Linux replay and other bearers are not inferred from these checks.
 
 Generated Python-reference fixtures establish configuration and logger contracts; they are not live-interface evidence. See [runtime operations](runtime-operations.md) for runtime failure and platform boundaries.
+
+## Panic on interface error
+
+With `panic_on_interface_error = Yes`, `rnsd` exits immediately with status 255, matching upstream `RNS.panic()` (`os._exit(255)`). It does this when an owned interface hits the same unrecoverable condition that triggers the upstream panic (RNS 1.5.7):
+
+| Interface | Trigger |
+|---|---|
+| `TCPClientInterface` | reconnect attempts exhausted (`max_reconnect_tries`), or a send failure on a connected stream |
+| `BackboneClientInterface` | reconnect attempts exhausted |
+| `I2PInterface` configured peers | reconnect attempts exhausted, or a send failure (initiators only) |
+| `SerialInterface`, `KISSInterface`, `AX25KISSInterface`, `RNodeInterface`, `RNodeMultiInterface` | loss of an open device or connection |
+| `PipeInterface` | the child closes its output while still running, or a read error occurs; a clean child exit only respawns |
+
+The upstream error lines are logged first. For devices that reconnect, that is "experienced an unrecoverable error and is now offline". For TCP, Backbone and I2P initiators, the line says the interface is "being torn down". Log lines are written synchronously, so they reach the log before the process exits.
+
+The following never panic:
+
+- Accepted children of TCP, Backbone, I2P and local servers, matching upstream non-initiator peers.
+- Interfaces that were detached or reloaded.
+- Normal shutdown and cancellation.
+
+With `No` (or when the option is absent), the error is logged and the daemon keeps running: device interfaces reconnect periodically, and an exhausted initiator stays offline.
+
+Documented differences:
+
+- The process exits through `Environment.Exit(255)` rather than a raw `_exit`. No `rnsd` state persistence or graceful shutdown runs, but the .NET runtime still performs its own process-exit processing.
+- The native shared-instance client (`LocalInterface` equivalent) always reconnects, so it has no unrecoverable teardown.
+- The upstream `AutoInterface` and `WeaveInterface` peer-teardown panic sites are unreachable upstream (callers detach first), so they are not applicable here.
+- After a `TCPClientInterface` send failure without panic, the native client reconnects where upstream tears the interface down. This is existing behavior.
