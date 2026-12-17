@@ -2,6 +2,32 @@
 
 Historical reference only: this file records milestone outcomes and verification evidence; active work is tracked in [TODO.md](../TODO.md), the original roadmap snapshot is [docs/archive/plan.md](../docs/archive/plan.md), and current-state documentation lives in `README.md` and `docs/`. Historical completion does not imply full Reticulum parity.
 
+## Release v1.5.7.221, 2026-12-17
+
+Closed [#59](https://github.com/dennispayne/DotReticulum/issues/59) as
+mitigated, not root-caused. CI uses the verified mirror pin and a local
+Python `rngit` peer; the historical hosted-node failures remain unexplained.
+The RNS 1.5.7 reference pin did not change.
+
+The annotated tag `v1.5.7.221` targets
+`b259365a7fccea3c1070f2374a4713fd35f7b62a`. Before running
+`.\tools\New-ReleaseTag.ps1 -Push`, the release gate
+accepted Build `50035708003`, Static analysis `50035707996`, and automatic
+Test `50036589619` attempt 1 for that exact commit. Linux and Windows Unit,
+Integration, and Compatibility passed, as did the Upstream Compatibility
+baseline. macOS was not part of this Build/Test; the tagged Release
+nevertheless packaged and tested all three targets.
+
+Release `50039013492` attempt 1 passed. The release Core test command
+`dotnet test tests/DotReticulum.Core.Tests/DotReticulum.Core.Tests.csproj -c Release --logger trx --results-directory TestResults/release`
+passed 180 and skipped 2 on both Linux and macOS, and passed 187 with no
+skips on Windows. The NativeAOT help smoke tests passed, and the installer
+system tests passed 6 on Linux, 3 on macOS, and 5 on Windows, with no skips
+or failures. The seven published ZIP and installer asset digests match
+`SHA256SUMS.txt`. NuGet.org accepted all five packages and their symbols;
+all five package versions were independently confirmed after indexing.
+All five version pages were also confirmed on GitHub Packages.
+
 ## Hosted-node access policy and local rngit retrieval, 2026-12-16
 
 The project voluntarily treats itself as covered by the Aleph Git node's
