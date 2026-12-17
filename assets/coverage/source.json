@@ -1,14 +1,14 @@
 {
-  "runId": 49896586776,
-  "attempt": 2,
-  "commit": "63d5eec1776c8ce4b29a6a5a577c116c38061fe3",
-  "url": "https://github.com/dennispayne/DotReticulum/actions/runs/49896586776",
+  "runId": 50036589619,
+  "attempt": 1,
+  "commit": "b259365a7fccea3c1070f2374a4713fd35f7b62a",
+  "url": "https://github.com/dennispayne/DotReticulum/actions/runs/50036589619",
   "platforms": {
     "linux-x64": {
-      "runId": 49896586776,
-      "attempt": 2,
-      "commit": "63d5eec1776c8ce4b29a6a5a577c116c38061fe3",
-      "url": "https://github.com/dennispayne/DotReticulum/actions/runs/49896586776"
+      "runId": 50036589619,
+      "attempt": 1,
+      "commit": "b259365a7fccea3c1070f2374a4713fd35f7b62a",
+      "url": "https://github.com/dennispayne/DotReticulum/actions/runs/50036589619"
     },
     "osx-arm64": {
       "runId": 45291509349,
@@ -17,10 +17,10 @@
       "url": "https://github.com/dennispayne/DotReticulum/actions/runs/45291509349"
     },
     "win-x64": {
-      "runId": 49896586776,
-      "attempt": 2,
-      "commit": "63d5eec1776c8ce4b29a6a5a577c116c38061fe3",
-      "url": "https://github.com/dennispayne/DotReticulum/actions/runs/49896586776"
+      "runId": 50036589619,
+      "attempt": 1,
+      "commit": "b259365a7fccea3c1070f2374a4713fd35f7b62a",
+      "url": "https://github.com/dennispayne/DotReticulum/actions/runs/50036589619"
     }
   }
 }
