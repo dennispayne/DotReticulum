@@ -171,6 +171,8 @@ public sealed partial class RnsdHost : IAsyncDisposable
                 TransportEnabled = config.EnableTransport && session.Role != SharedInstanceRole.Client,
                 TransportIdentity = identity,
                 UseImplicitProof = config.UseImplicitProof,
+                LocalHopsDelta = config.LocalHopsDelta ? TransportRouter.GenerateLocalHopsDelta() : (byte)0,
+                LinkMtuDiscovery = config.LinkMtuDiscovery,
                 IsIdentityBlocked = blackholes.IsBlackholed,
                 InboundDataCapacity = config.Routing.InboundDataCapacity,
                 InboundAnnounceCapacity = config.Routing.InboundAnnounceCapacity,

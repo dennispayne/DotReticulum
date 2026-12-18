@@ -1,0 +1,209 @@
+{
+  "pinned": "a29bfb51c468945c96a1ee22cae0114e993e2391",
+  "version": "1.5.7",
+  "module": "C:\\Git\\dennispayne\\DotReticulum.Ecosystem\\artifacts\\builds\\reference-rns\\RNS\\__init__.py",
+  "sourceSha256": "333b34eeab020946eefdd8a7e75d3fa74d2ffc5adfef7c0080752980f455bf2c",
+  "method": "Direct unmodified Transport._outbound, should_apply_delta and mangle_hops with stub packets/interfaces; Transport.transmit captured, add_packet_hash and Reticulum.get_instance stubbed, owner/path_table/interfaces/local_client_interfaces patched",
+  "transportPrivateKey": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+  "transportHash": "aca31af0441d81dbec71e82da0b4b5f5",
+  "destinationPrivateKey": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f",
+  "destinationHash": "3069e9e6c7418a320fd9aaf1b1144b86",
+  "nextHop": "22222222222222222222222222222222",
+  "cases": [
+    {
+      "name": "direct-single",
+      "delta": 5,
+      "destinationType": "single",
+      "pathHops": 1,
+      "interfaceKind": "plain",
+      "sharedClient": false,
+      "shouldApplyDelta": true,
+      "input": "00003069e9e6c7418a320fd9aaf1b1144b8600686f70732d64656c74612d6f7261636c65",
+      "transmitted": [
+        "00053069e9e6c7418a320fd9aaf1b1144b8600686f70732d64656c74612d6f7261636c65"
+      ]
+    },
+    {
+      "name": "transport-insert-single",
+      "delta": 5,
+      "destinationType": "single",
+      "pathHops": 3,
+      "interfaceKind": "plain",
+      "sharedClient": false,
+      "shouldApplyDelta": true,
+      "input": "00003069e9e6c7418a320fd9aaf1b1144b8600686f70732d64656c74612d6f7261636c65",
+      "transmitted": [
+        "5005222222222222222222222222222222223069e9e6c7418a320fd9aaf1b1144b8600686f70732d64656c74612d6f7261636c65"
+      ]
+    },
+    {
+      "name": "broadcast-single",
+      "delta": 5,
+      "destinationType": "single",
+      "pathHops": null,
+      "interfaceKind": "plain",
+      "sharedClient": false,
+      "shouldApplyDelta": true,
+      "input": "00003069e9e6c7418a320fd9aaf1b1144b8600686f70732d64656c74612d6f7261636c65",
+      "transmitted": [
+        "00053069e9e6c7418a320fd9aaf1b1144b8600686f70732d64656c74612d6f7261636c65"
+      ]
+    },
+    {
+      "name": "broadcast-link",
+      "delta": 5,
+      "destinationType": "link",
+      "pathHops": null,
+      "interfaceKind": "plain",
+      "sharedClient": false,
+      "shouldApplyDelta": true,
+      "input": "0c003069e9e6c7418a320fd9aaf1b1144b8600686f70732d64656c74612d6f7261636c65",
+      "transmitted": [
+        "0c053069e9e6c7418a320fd9aaf1b1144b8600686f70732d64656c74612d6f7261636c65"
+      ]
+    },
+    {
+      "name": "broadcast-link-request",
+      "delta": 5,
+      "destinationType": "single",
+      "pathHops": null,
+      "interfaceKind": "plain",
+      "sharedClient": false,
+      "shouldApplyDelta": true,
+      "input": "02003069e9e6c7418a320fd9aaf1b1144b8600686f70732d64656c74612d6f7261636c65",
+      "transmitted": [
+        "02053069e9e6c7418a320fd9aaf1b1144b8600686f70732d64656c74612d6f7261636c65"
+      ]
+    },
+    {
+      "name": "announce-header1-insert",
+      "delta": 5,
+      "destinationType": "single",
+      "pathHops": null,
+      "interfaceKind": "plain",
+      "sharedClient": false,
+      "shouldApplyDelta": true,
+      "input": "01003069e9e6c7418a320fd9aaf1b1144b8600686f70732d64656c74612d6f7261636c65",
+      "transmitted": [
+        "5105aca31af0441d81dbec71e82da0b4b5f53069e9e6c7418a320fd9aaf1b1144b8600686f70732d64656c74612d6f7261636c65"
+      ]
+    },
+    {
+      "name": "announce-header1-context-flag-insert",
+      "delta": 5,
+      "destinationType": "single",
+      "pathHops": null,
+      "interfaceKind": "plain",
+      "sharedClient": false,
+      "shouldApplyDelta": true,
+      "input": "21003069e9e6c7418a320fd9aaf1b1144b8600686f70732d64656c74612d6f7261636c65",
+      "transmitted": [
+        "7105aca31af0441d81dbec71e82da0b4b5f53069e9e6c7418a320fd9aaf1b1144b8600686f70732d64656c74612d6f7261636c65"
+      ]
+    },
+    {
+      "name": "announce-header2-mangle",
+      "delta": 5,
+      "destinationType": "single",
+      "pathHops": null,
+      "interfaceKind": "plain",
+      "sharedClient": false,
+      "shouldApplyDelta": true,
+      "input": "5100333333333333333333333333333333333069e9e6c7418a320fd9aaf1b1144b8600686f70732d64656c74612d6f7261636c65",
+      "transmitted": [
+        "5105333333333333333333333333333333333069e9e6c7418a320fd9aaf1b1144b8600686f70732d64656c74612d6f7261636c65"
+      ]
+    },
+    {
+      "name": "excluded-plain",
+      "delta": 5,
+      "destinationType": "plain",
+      "pathHops": null,
+      "interfaceKind": "plain",
+      "sharedClient": false,
+      "shouldApplyDelta": false,
+      "input": "08003069e9e6c7418a320fd9aaf1b1144b8600686f70732d64656c74612d6f7261636c65",
+      "transmitted": [
+        "08003069e9e6c7418a320fd9aaf1b1144b8600686f70732d64656c74612d6f7261636c65"
+      ]
+    },
+    {
+      "name": "excluded-group",
+      "delta": 5,
+      "destinationType": "group",
+      "pathHops": null,
+      "interfaceKind": "plain",
+      "sharedClient": false,
+      "shouldApplyDelta": false,
+      "input": "04003069e9e6c7418a320fd9aaf1b1144b8600686f70732d64656c74612d6f7261636c65",
+      "transmitted": [
+        "04003069e9e6c7418a320fd9aaf1b1144b8600686f70732d64656c74612d6f7261636c65"
+      ]
+    },
+    {
+      "name": "excluded-nonzero-hops",
+      "delta": 5,
+      "destinationType": "single",
+      "pathHops": null,
+      "interfaceKind": "plain",
+      "sharedClient": false,
+      "shouldApplyDelta": false,
+      "input": "00013069e9e6c7418a320fd9aaf1b1144b8600686f70732d64656c74612d6f7261636c65",
+      "transmitted": [
+        "00013069e9e6c7418a320fd9aaf1b1144b8600686f70732d64656c74612d6f7261636c65"
+      ]
+    },
+    {
+      "name": "excluded-local-client",
+      "delta": 5,
+      "destinationType": "single",
+      "pathHops": null,
+      "interfaceKind": "local-client",
+      "sharedClient": false,
+      "shouldApplyDelta": false,
+      "input": "00003069e9e6c7418a320fd9aaf1b1144b8600686f70732d64656c74612d6f7261636c65",
+      "transmitted": [
+        "00003069e9e6c7418a320fd9aaf1b1144b8600686f70732d64656c74612d6f7261636c65"
+      ]
+    },
+    {
+      "name": "excluded-shared-instance-interface",
+      "delta": 5,
+      "destinationType": "single",
+      "pathHops": null,
+      "interfaceKind": "shared-instance",
+      "sharedClient": false,
+      "shouldApplyDelta": false,
+      "input": "00003069e9e6c7418a320fd9aaf1b1144b8600686f70732d64656c74612d6f7261636c65",
+      "transmitted": [
+        "00003069e9e6c7418a320fd9aaf1b1144b8600686f70732d64656c74612d6f7261636c65"
+      ]
+    },
+    {
+      "name": "excluded-shared-client",
+      "delta": 5,
+      "destinationType": "single",
+      "pathHops": null,
+      "interfaceKind": "plain",
+      "sharedClient": true,
+      "shouldApplyDelta": false,
+      "input": "00003069e9e6c7418a320fd9aaf1b1144b8600686f70732d64656c74612d6f7261636c65",
+      "transmitted": [
+        "00003069e9e6c7418a320fd9aaf1b1144b8600686f70732d64656c74612d6f7261636c65"
+      ]
+    },
+    {
+      "name": "excluded-delta-zero",
+      "delta": 0,
+      "destinationType": "single",
+      "pathHops": null,
+      "interfaceKind": "plain",
+      "sharedClient": false,
+      "shouldApplyDelta": false,
+      "input": "00003069e9e6c7418a320fd9aaf1b1144b8600686f70732d64656c74612d6f7261636c65",
+      "transmitted": [
+        "00003069e9e6c7418a320fd9aaf1b1144b8600686f70732d64656c74612d6f7261636c65"
+      ]
+    }
+  ]
+}

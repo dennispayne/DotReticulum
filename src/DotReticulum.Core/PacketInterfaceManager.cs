@@ -604,6 +604,13 @@ public sealed class PacketInterfaceManager : IAsyncDisposable
     public ValueTask SendAsync(Packet packet, CancellationToken cancellationToken = default) =>
         SendCoreAsync(packet, null, cancellationToken);
 
+    /// <summary>As <see cref="SendAsync(Packet, CancellationToken)"/>, with wire bytes chosen per target interface.</summary>
+    public ValueTask SendPerInterfaceAsync(Packet packet, Func<Packet, IPacketInterface, byte[]> bytesForTarget, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(bytesForTarget);
+        return SendCoreAsync(packet, null, cancellationToken, bytesForTarget);
+    }
+
     /// <summary>Sends to every interface except <paramref name="excluded"/> (typically the ingress interface).</summary>
     public ValueTask SendExceptAsync(Packet packet, IPacketInterface excluded, CancellationToken cancellationToken = default)
     {
@@ -661,7 +668,8 @@ public sealed class PacketInterfaceManager : IAsyncDisposable
         }
     }
 
-    private async ValueTask SendCoreAsync(Packet packet, IPacketInterface? excluded, CancellationToken cancellationToken)
+    private async ValueTask SendCoreAsync(Packet packet, IPacketInterface? excluded, CancellationToken cancellationToken,
+        Func<Packet, IPacketInterface, byte[]>? bytesForTarget = null)
     {
         ArgumentNullException.ThrowIfNull(packet);
         lock (_gate)
@@ -674,7 +682,7 @@ public sealed class PacketInterfaceManager : IAsyncDisposable
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        var bytes = packet.ToArray();
+        var bytes = bytesForTarget is null ? packet.ToArray() : null;
         var targets = Interfaces;
         var pending = new List<Task>(targets.Count);
         foreach (var iface in targets)
@@ -686,7 +694,7 @@ public sealed class PacketInterfaceManager : IAsyncDisposable
 
             if (iface is ISpawningPacketInterface { SendsThroughChildren: true }) continue;
             if (!IsOutgoing(iface)) continue;
-            pending.Add(SendOneAsync(iface, bytes, cancellationToken));
+            pending.Add(bytesForTarget is null ? SendOneAsync(iface, bytes, cancellationToken) : SendTransformedAsync(iface));
         }
 
         var all = Task.WhenAll(pending);
@@ -703,6 +711,9 @@ public sealed class PacketInterfaceManager : IAsyncDisposable
 
             throw;
         }
+
+        async Task SendTransformedAsync(IPacketInterface iface) =>
+            await SendOneAsync(iface, bytesForTarget!(packet, iface), cancellationToken).ConfigureAwait(false);
     }
 
     private async Task SendOneAsync(IPacketInterface iface, ReadOnlyMemory<byte> bytes, CancellationToken cancellationToken)

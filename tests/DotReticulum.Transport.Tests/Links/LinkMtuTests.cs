@@ -147,6 +147,25 @@ public class LinkMtuTests
     }
 
     [Theory]
+    [InlineData(true, 16384)]
+    [InlineData(false, 500)]
+    public async Task LinkMtuDiscoverySettingGatesInitiatorSignalling(bool discovery, int expected)
+    {
+        // Link.py:306-310 signals the next-hop hardware MTU only when Reticulum.link_mtu_discovery() is enabled.
+        var probe = new Probe { HardwareMtu = 16384, SupportsMtuDiscovery = true };
+        await using var manager = new PacketInterfaceManager([probe]);
+        await manager.StartAsync();
+        await using var router = new TransportRouter(manager, new TransportRouterOptions { LinkMtuDiscovery = discovery });
+        using var identity = Identity.FromPrivateKey(Hex(Vectors, "destinationPrivateKey"));
+        var destination = Destination.Create(DestinationType.Single, "dotreticulum", ["parity4", "link"], identity);
+        await router.HandleAsync(Received(Announce.Create(identity, destination), probe));
+        var link = Link.CreateInitiator(router.Links, identity, destination.Hash, 1, 30,
+            Hex(Vectors, "initiatorX25519Private"), Hex(Vectors, "initiatorSigSeed"));
+        Assert.Equal(Hex(MtuVector(expected), "requestRaw"), link.RequestPacket!.ToArray());
+        link.Teardown();
+    }
+
+    [Theory]
     [InlineData(true, 1024, 1024)]
     [InlineData(false, 262144, 500)]
     public async Task ResponderClampsToReceivingBearerBeforeSigning(bool discovery, int hardwareMtu, int expected)

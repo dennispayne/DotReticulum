@@ -457,7 +457,7 @@ public sealed class LinkManager : IAsyncDisposable
                     }
                     else if (_manager.IsOutgoing(iface))
                     {
-                        await _manager.SendToAsync(packet, iface, ct).ConfigureAwait(false);
+                        await _router.SendLocalToAsync(packet, iface, ct).ConfigureAwait(false);
                     }
                     else if (sent is not null)
                     {

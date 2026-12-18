@@ -103,7 +103,7 @@ public sealed class InterfaceConfigurationTests
     [InlineData("enabled=yes")]
     [InlineData("ifac_size=64")]
     public void IneffectiveNestedRadioControlsAreDiagnosedRatherThanIgnored(string setting) =>
-        Assert.Contains("unsupported", Assert.Throws<FormatException>(() => RnsdConfigParser.Parse(
+        Assert.Contains("is not supported by DotReticulum's native rnsd", Assert.Throws<FormatException>(() => RnsdConfigParser.Parse(
             $"[interfaces]\n[[Radio]]\ntype=RNodeMultiInterface\nenabled=yes\nport=NEVER_OPENED\n[[[Child]]]\n{setting}")).Message);
 
     [Fact]

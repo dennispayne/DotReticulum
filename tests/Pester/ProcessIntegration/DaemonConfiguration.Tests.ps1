@@ -37,7 +37,17 @@ Describe 'Daemon configuration and logging processes' -Tag E2E, Runtime {
 
     It 'runs a bounded native interactive management shell and persists identity and runtime state across restart' -Tag 'Contract:UTIL-RNSD-001' {
         $config = New-Item -ItemType Directory -Path (Join-Path $workspace 'interactive')
-        "[reticulum]`nshare_instance=no`n[logging]`nloglevel=4`n[interfaces]`n" |
+        @'
+[reticulum]
+share_instance = No
+panic_on_interface_error = No
+local_hops_delta = Yes
+link_mtu_discovery = No
+force_shared_instance_bitrate = 9600
+[logging]
+loglevel = 4
+[interfaces]
+'@ |
             Set-Content -LiteralPath (Join-Path $config.FullName 'config')
         $arguments = $prefix + @('rnsd', '--config', $config.FullName, '--interactive')
         $result = Invoke-TestProcess $executable $arguments -InputText "help`nstatus`ninterfaces`npersist`nquit`n"
@@ -76,7 +86,7 @@ Describe 'Daemon configuration and logging processes' -Tag E2E, Runtime {
         "[logging]`ncompact_log_fmt=yes`n" | Set-Content -LiteralPath (Join-Path $config.FullName 'config')
         $result = Invoke-Rnsd @('--config', $config.FullName)
         $result.Code | Should -Be 1
-        $result.Error | Should -Match 'compact_log_fmt.*unsupported'
+        $result.Error | Should -Match "\[logging\] 'compact_log_fmt' is not supported by DotReticulum's native rnsd"
         Test-Path -LiteralPath (Join-Path $config.FullName 'storage\transport_identity') | Should -BeFalse
     }
 

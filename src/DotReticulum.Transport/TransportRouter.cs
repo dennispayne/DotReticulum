@@ -65,6 +65,15 @@ public sealed class TransportRouterOptions
 
     /// <summary>Runtime blackhole policy, evaluated using the authenticated identity hash.</summary>
     public Func<byte[], bool>? IsIdentityBlocked { get; init; }
+
+    /// <summary>
+    /// Upstream <c>Transport.local_hops_delta</c>: the hop count written on locally originated traffic leaving this instance;
+    /// zero disables it. Upstream <c>local_hops_delta = yes</c> selects a random value with <see cref="TransportRouter.GenerateLocalHopsDelta"/>.
+    /// </summary>
+    public byte LocalHopsDelta { get; init; }
+
+    /// <summary>Upstream <c>link_mtu_discovery</c>: whether initiated links signal the next hop's hardware MTU rather than the base MTU.</summary>
+    public bool LinkMtuDiscovery { get; init; } = true;
 }
 
 /// <summary>A destination hosted by this node. Delivery of packets addressed to it goes to <see cref="PacketReceived"/>.</summary>
@@ -194,6 +203,7 @@ public sealed partial class TransportRouter : IAsyncDisposable
         _manager = manager ?? throw new ArgumentNullException(nameof(manager));
         _options = options ?? new TransportRouterOptions();
         ArgumentOutOfRangeException.ThrowIfLessThan(_options.ControlCapacity, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(_options.LocalHopsDelta, (byte)Packet.HopLimit, nameof(options));
         _inboundCapacities = [_options.InboundDataCapacity, _options.InboundAnnounceCapacity,
             _options.InboundPathRequestCapacity, _options.InboundIngressLimitedCapacity];
         if (_inboundCapacities.Any(capacity => capacity < 1)) throw new ArgumentOutOfRangeException(nameof(options));
@@ -480,7 +490,9 @@ public sealed partial class TransportRouter : IAsyncDisposable
                 && Engine.GetPath(packet.DestinationHash.Span) is not null))
         {
             var routed = received;
-            if (packet.HeaderType == HeaderType.Header1)
+            // Upstream keeps a HEADER_1 packet for a local client unmodified when the hop delta applies (remaining_hops == 0 branch).
+            if (packet.HeaderType == HeaderType.Header1
+                && !(_options.LocalHopsDelta != 0 && Engine.GetPath(packet.DestinationHash.Span)?.Hops == 0))
             {
                 var transported = Packet.Create(packet.PacketType, packet.DestinationType, packet.DestinationHash, packet.Payload,
                     packet.Context, HeaderType.Header2, TransportId, TransportType.Transport, packet.ContextFlag, packet.Hops, packet.ReservedBit);
@@ -540,7 +552,10 @@ public sealed partial class TransportRouter : IAsyncDisposable
                     HeaderType.Header2, nextHop, TransportType.Transport, packet.ContextFlag, packet.Hops, packet.ReservedBit);
             }
 
-            await _manager.SendToAsync(outgoing, iface, cancellationToken).ConfigureAwait(false);
+            if (ShouldApplyHopsDelta(packet, iface))
+                await _manager.SendRawToAsync(MangleHops(outgoing.ToArray(), _options.LocalHopsDelta), iface, cancellationToken).ConfigureAwait(false);
+            else
+                await _manager.SendToAsync(outgoing, iface, cancellationToken).ConfigureAwait(false);
             Engine.TouchPath(packet.DestinationHash.Span);
             return;
         }
@@ -550,7 +565,7 @@ public sealed partial class TransportRouter : IAsyncDisposable
             await SendAnnounceControlledAsync(packet, null, null, cancellationToken).ConfigureAwait(false);
             return;
         }
-        await _manager.SendAsync(packet, cancellationToken).ConfigureAwait(false);
+        await BroadcastLocalAsync(packet, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Announces a local destination on every interface (or only <paramref name="onlyOn"/>), optionally as a path response.</summary>
@@ -709,6 +724,7 @@ public sealed partial class TransportRouter : IAsyncDisposable
         }
 
         var raw = received.Raw.ToArray();
+        var delta = _options.LocalHopsDelta;
         byte[] forwarded;
         if (path.Hops > 1)
         {
@@ -716,7 +732,7 @@ public sealed partial class TransportRouter : IAsyncDisposable
             forwarded[1] = hops;
             nextHop.CopyTo(forwarded.AsSpan(2));
         }
-        else if (path.Hops == 1)
+        else if (path.Hops == 1 || (delta != 0 && path.Hops == 0 && packet.HeaderType == HeaderType.Header2))
         {
             forwarded = new byte[raw.Length - Destination.HashLength];
             forwarded[0] = (byte)(raw[0] & 0x0F);
@@ -729,9 +745,12 @@ public sealed partial class TransportRouter : IAsyncDisposable
             forwarded[1] = hops;
         }
 
+        var applyDelta = delta != 0 && path.Hops != 0 && IsLocalClientInterface(received.Source) && !IsProofForLocalClient(destination);
+
         if (packet.PacketType == PacketType.LinkRequest)
         {
             forwarded = ClampLinkRequestMtu(forwarded, received.Source, outbound);
+            if (applyDelta) forwarded[1] = delta;
             var now = _time.GetUtcNow();
             var remaining = Math.Max(1, path.Hops);
             var mediumTimeout = outbound.Bitrate > 0 ? Packet.Mtu * 8.0 / outbound.Bitrate : 0;
@@ -755,8 +774,17 @@ public sealed partial class TransportRouter : IAsyncDisposable
             if (_reverse.Count > _options.ReverseTableCapacity) TrimReverse();
         }
 
+        if (applyDelta) forwarded[1] = delta;
         await _manager.SendRawToAsync(forwarded, outbound, cancellationToken).ConfigureAwait(false);
         Engine.TouchPath(destination);
+    }
+
+    /// <summary>Upstream <c>proof_for_local_client</c>: the reverse-table entry for this hash was received from a local client.</summary>
+    private bool IsProofForLocalClient(ReadOnlySpan<byte> destinationHash)
+    {
+        ReverseEntry? entry;
+        lock (_gate) _reverse.TryGetValue(Convert.ToHexStringLower(destinationHash), out entry);
+        return entry is not null && IsLocalClientInterface(entry.Received);
     }
 
     private bool HasLinkEntry(ReadOnlySpan<byte> linkId)
@@ -796,9 +824,11 @@ public sealed partial class TransportRouter : IAsyncDisposable
     {
         var packet = received.Packet;
         IPacketInterface? outbound = null;
+        var instanceLocalLink = false;
         lock (_gate)
         {
             if (!_linkTable.TryGetValue(Convert.ToHexStringLower(packet.DestinationHash.Span), out var entry) || !entry.Validated) return;
+            instanceLocalLink = _localClientInterfaces.Contains(entry.NextHopInterface) && _localClientInterfaces.Contains(entry.ReceivedInterface);
             if (ReferenceEquals(entry.NextHopInterface, entry.ReceivedInterface))
             {
                 if (hops == entry.RemainingHops || hops == entry.TakenHops) outbound = entry.NextHopInterface;
@@ -818,10 +848,14 @@ public sealed partial class TransportRouter : IAsyncDisposable
 
         if (!_manager.Contains(outbound)) return;
         var raw = received.Raw.ToArray();
-        raw[1] = hops;
+        raw[1] = LinkRelayHops(hops, IsLocalClientInterface(received.Source) && !instanceLocalLink);
         RememberHash(packet);
         await _manager.SendRawToAsync(raw, outbound, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>Upstream relay hop byte: the hop delta replaces the count for traffic from a local client leaving the instance.</summary>
+    private byte LinkRelayHops(byte hops, bool leavesInstanceFromLocalClient) =>
+        leavesInstanceFromLocalClient && _options.LocalHopsDelta != 0 ? _options.LocalHopsDelta : hops;
 
     /// <summary>Validates a link-request proof against the destination's announced identity and relays it towards the initiator.</summary>
     private async ValueTask RelayLinkProofAsync(ReceivedPacket received, byte hops, CancellationToken cancellationToken)
@@ -866,7 +900,8 @@ public sealed partial class TransportRouter : IAsyncDisposable
         NotifyLinkProofValidated(entry.DestinationHash, hops);
         if (!_manager.Contains(entry.ReceivedInterface)) return;
         var raw = received.Raw.ToArray();
-        raw[1] = hops;
+        raw[1] = LinkRelayHops(hops, IsLocalClientInterface(received.Source)
+            && !(IsLocalClientInterface(entry.NextHopInterface) && IsLocalClientInterface(entry.ReceivedInterface)));
         await _manager.SendRawToAsync(raw, entry.ReceivedInterface, cancellationToken).ConfigureAwait(false);
     }
 
@@ -888,7 +923,7 @@ public sealed partial class TransportRouter : IAsyncDisposable
 
         if (!_manager.Contains(entry.Received)) return true;
         var raw = received.Raw.ToArray();
-        raw[1] = hops;
+        raw[1] = LinkRelayHops(hops, IsLocalClientInterface(received.Source) && !IsLocalClientInterface(entry.Received));
         await _manager.SendRawToAsync(raw, entry.Received, cancellationToken).ConfigureAwait(false);
         return true;
     }

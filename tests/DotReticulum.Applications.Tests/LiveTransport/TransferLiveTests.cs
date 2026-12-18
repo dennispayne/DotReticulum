@@ -36,6 +36,67 @@ public sealed class TransferLiveTests(ITestOutputHelper output)
     [LiveFact]
     public Task MixedPythonTransport_NarrowMtuBottleneckKeepsStreamedTransfersAndRecoveryCompatible() => RunTransfer(1024);
 
+    [Trait("Category", "Live")]
+    [LiveFact]
+    public async Task PythonPeerSeesLocalHopDeltaAndExchangesDataWithMtuDiscoveryDisabled()
+    {
+        var directory = Directory.CreateTempSubdirectory("rns-hop-delta-");
+        var port = Port();
+        var config = RnsdConfigParser.Parse($"""
+            [reticulum]
+              share_instance = no
+              local_hops_delta = yes
+              link_mtu_discovery = no
+            [interfaces]
+              [[Server]]
+                type = TCPServerInterface
+                enabled = yes
+                listen_ip = 127.0.0.1
+                listen_port = {port}
+                fixed_mtu = 1024
+            """);
+        try
+        {
+            await using var host = RnsdHost.Create(config, Path.Combine(directory.FullName, "transport_identity"),
+                (level, message) => output.WriteLine($"[{level}] {message}"));
+            using var stop = new CancellationTokenSource();
+            await host.StartAsync(stop.Token);
+            var running = host.RunAsync(stop.Token);
+            try
+            {
+                await using var python = await PyLinkNode.StartAsync("hop-delta", rnsdPort: port);
+                await python.Command("announce", "announced", Patience);
+                await Until(() => host.Router.HasPath(python.Hash), Patience);
+
+                var identity = Identity.Generate();
+                var destination = new LocalDestination(identity, Destination.Create(DestinationType.Single, "dotreticulum", ["interop", "hops"], identity));
+                host.Router.RegisterLocalDestination(destination);
+                await host.Router.AnnounceAsync(destination);
+                var hash = Convert.ToHexStringLower(destination.Destination.Hash);
+                var path = await python.Command($"request_path {hash} 30", "path", Patience);
+                Assert.True(path.GetProperty("has_path").GetBoolean(), python.Log);
+                Assert.Equal(host.Router.LocalHopsDelta + 1, path.GetProperty("hops").GetInt32());
+
+                var established = new TaskCompletionSource<Link>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var link = host.Router.Links.Connect(host.Router.Engine.Known.Recall(python.Hash)!, python.Hash,
+                    result => established.TrySetResult(result));
+                await established.Task.WaitAsync(Patience);
+                var peer = await python.NextAsync("link_up", 0, Patience);
+                Assert.Equal(Packet.Mtu, link.Mtu);
+                Assert.Equal(Packet.Mtu, peer.GetProperty("mtu").GetInt32());
+                var request = link.Request("/echo", "hop delta", timeout: 30)!;
+                Assert.Equal("hop delta", await request.ResponseTask.WaitAsync(Patience));
+            }
+            finally
+            {
+                await stop.CancelAsync();
+                try { await running.WaitAsync(TimeSpan.FromSeconds(10)); }
+                catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+            }
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
     private async Task RunTransfer(int mtu)
     {
         var directory = Path.Combine(AppContext.BaseDirectory, "parity5-mixed-" + Guid.NewGuid().ToString("N"));

@@ -2,6 +2,42 @@
 
 Historical reference only: this file records milestone outcomes and verification evidence; active work is tracked in [TODO.md](../TODO.md), the original roadmap snapshot is [docs/archive/plan.md](../docs/archive/plan.md), and current-state documentation lives in `README.md` and `docs/`. Historical completion does not imply full Reticulum parity.
 
+## Pinned daemon transport options, 2026-12-17
+
+[#62](https://github.com/dennispayne/DotReticulum/issues/62) adds
+`local_hops_delta`, `link_mtu_discovery`, and `force_shared_instance_bitrate`
+from RNS 1.5.7. Native `rnsd` no longer rejects these settings; it also
+distinguishes unsupported settings from ones the reference might ignore.
+Hop rewriting uses the pinned `a29bfb51c468945c96a1ee22cae0114e993e2391`
+behavior. `GenerateHopsDeltaVectors.py` executes upstream `Transport._outbound`,
+`should_apply_delta`, and `mangle_hops` with test interfaces. The retrieved
+`RNS/Transport.py` SHA-256 was
+`333b34eeab020946eefdd8a7e75d3fa74d2ffc5adef7c0080752980f455bf2c`.
+
+- `dotnet build DotReticulum.slnx -c Release -v quiet`: 0 warnings, 0 errors.
+- `dotnet test DotReticulum.slnx -c Release --no-build`: 1,971 passed,
+  98 skipped, 0 failed on Windows. The separate opt-in
+  `dotnet test tests/DotReticulum.Applications.Tests/DotReticulum.Applications.Tests.csproj -c Release --no-build --filter FullyQualifiedName~PythonPeerSeesLocalHopDelta`
+  passed with a verified pinned Python 1.5.7 peer over loopback. Python
+  observed the adjusted announce hops; both ends established a link at
+  500 bytes with native MTU discovery disabled, and sent a request and
+  response over the link.
+- Windows NativeAOT:
+  `dotnet publish src/DotReticulum.Applications/DotReticulum.Applications.csproj -c Release -r win-x64 --self-contained true -p:ILLinkTreatWarningsAsErrors=true -p:IlcTreatWarningsAsErrors=true -o artifacts/issue62-native`.
+  The published binary ran `rnsd --help`, and
+  `DaemonConfiguration.Tests.ps1` passed 8 with 1 Unix-only skip on Pester
+  6.2.0. The installed-configuration regression exercises all three keys
+  together via an isolated interactive daemon process, without changing
+  the installed MSI or personal configuration.
+- `pwsh -NoProfile -File tools/Invoke-PowerShellAnalysis.ps1 -Report TestResults/analysis/issue62-powershell.sarif`:
+  zero findings across 85 files.
+
+The shared-bearer bitrate is reported and paces writes; its hardware MTU
+remains fixed and nonpositive rates are rejected. Native continues to
+enforce its wire MTU when adding a transport ID to an announce. The live
+case is not evidence for Python shared-instance bitrate behavior, oversized
+announces, or public-network operation.
+
 ## Release v1.5.7.221, 2026-12-17
 
 Closed [#59](https://github.com/dennispayne/DotReticulum/issues/59) as

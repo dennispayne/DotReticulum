@@ -254,8 +254,9 @@ public sealed partial class TransportRouter
             }
             try
             {
-                await _manager.SendToAsync(packet, iface, cancellationToken).ConfigureAwait(false);
-                TrafficController(iface).SentAnnounce(packet.ToArray().Length);
+                var bytes = BroadcastBytes(packet, iface);
+                await _manager.SendRawToAsync(bytes, iface, cancellationToken).ConfigureAwait(false);
+                TrafficController(iface).SentAnnounce(bytes.Length);
             }
             catch (Exception ex) when (ex is not OperationCanceledException) { Log?.Invoke($"Could not transmit announce on {Describe(iface)}: {ex.Message}"); }
         }

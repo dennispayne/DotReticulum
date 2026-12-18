@@ -83,9 +83,9 @@ public sealed partial class TransportRouter
         var proof = Packet.Create(PacketType.Proof, DestinationType.Single, hash.AsMemory(0, Destination.HashLength), data);
         if (_manager.Contains(received.Source))
         {
-            if (_manager.IsOutgoing(received.Source)) await _manager.SendToAsync(proof, received.Source, cancellationToken).ConfigureAwait(false);
+            if (_manager.IsOutgoing(received.Source)) await SendLocalToAsync(proof, received.Source, cancellationToken).ConfigureAwait(false);
         }
-        else await _manager.SendAsync(proof, cancellationToken).ConfigureAwait(false);
+        else await BroadcastLocalAsync(proof, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask ProveIfRequiredAsync(LocalDestination local, ReceivedPacket received)

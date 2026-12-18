@@ -19,6 +19,8 @@ public sealed record SharedInstanceOptions
     public TimeSpan ReconnectDelay { get; init; } = TimeSpan.FromSeconds(8);
     public TimeSpan OperationTimeout { get; init; } = TimeSpan.FromSeconds(10);
     public int MaximumClients { get; init; } = 64;
+    /// <summary>Upstream <c>force_shared_instance_bitrate</c> for the shared-instance bearer (server, its clients, or this client); null when unset.</summary>
+    public long? ForcedBitrate { get; init; }
     public LocalSharedPlatformPolicy LocalInterfacePolicy { get; init; } = LocalSharedPlatformPolicy.ForCurrentPlatform();
     public EndPoint BearerEndpoint => SocketPath is null ? new IPEndPoint(IPAddress.Loopback, InstancePort) : Unix("");
     public EndPoint RpcEndpoint => SocketPath is null ? new IPEndPoint(IPAddress.Loopback, ControlPort) : Unix("/rpc");
@@ -63,7 +65,8 @@ public sealed class SharedInstanceSession : IAsyncDisposable
         var endpoint = options.BearerEndpoint;
         if (options.RequireOwner)
         {
-            var owner = new LocalSharedServerInterface(endpoint, options.MaximumClients, diagnostic, options.LocalInterfacePolicy);
+            var owner = new LocalSharedServerInterface(endpoint, options.MaximumClients, diagnostic, options.LocalInterfacePolicy)
+                { ForcedBitrate = options.ForcedBitrate };
             try
             {
                 owner.Reserve();
@@ -79,7 +82,8 @@ public sealed class SharedInstanceSession : IAsyncDisposable
 
         if (!options.Required)
         {
-            var server = new LocalSharedServerInterface(endpoint, options.MaximumClients, diagnostic, options.LocalInterfacePolicy);
+            var server = new LocalSharedServerInterface(endpoint, options.MaximumClients, diagnostic, options.LocalInterfacePolicy)
+                { ForcedBitrate = options.ForcedBitrate };
             try
             {
                 server.Reserve();
@@ -92,7 +96,7 @@ public sealed class SharedInstanceSession : IAsyncDisposable
             }
         }
         var client = new LocalSharedPacketInterface(endpoint, options.ReconnectDelay, options.OperationTimeout,
-            diagnostic, options.LocalInterfacePolicy);
+            diagnostic, options.LocalInterfacePolicy) { ForcedBitrate = options.ForcedBitrate };
         try
         {
             await client.PrepareAsync(token).ConfigureAwait(false);

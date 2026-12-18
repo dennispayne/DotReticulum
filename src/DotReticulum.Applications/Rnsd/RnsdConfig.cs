@@ -131,6 +131,10 @@ public sealed record RnsdConfig(bool EnableTransport, int LogLevel, IReadOnlyLis
     public bool UseImplicitProof { get; init; } = true;
     /// <summary>Upstream <c>panic_on_interface_error</c>: exit with status 255 on an unrecoverable owned-interface error.</summary>
     public bool PanicOnInterfaceError { get; init; }
+    /// <summary>Upstream <c>local_hops_delta</c>: write a random 2..7 hop count on locally originated traffic leaving the instance.</summary>
+    public bool LocalHopsDelta { get; init; }
+    /// <summary>Upstream <c>link_mtu_discovery</c>: signal the next-hop hardware MTU on initiated links.</summary>
+    public bool LinkMtuDiscovery { get; init; } = true;
     public bool EnableInterfaceManagement { get; init; } = true;
     public IReadOnlyList<byte[]> RemoteManagementAllowed { get; init; } = [];
     public IReadOnlyDictionary<string, string> ReticulumOptions { get; init; } = new Dictionary<string, string>();
@@ -240,7 +244,7 @@ public static partial class RnsdConfigParser
         }
 
         ValidateKeys(reticulum, "reticulum",
-            $"enable_transport static_transport_identity share_instance instance_name shared_instance_type shared_instance_port instance_control_port rpc_key network_identity enable_remote_management enable_interface_management remote_management_allowed respond_to_probes use_implicit_proof panic_on_interface_error discover_interfaces required_discovery_value interface_discovery_sources autoconnect_discovered_interfaces autoconnect_unverified_implementations autoconnect_interface_mode autoconnect_interface_gravity autoconnect_announces_to_internal publish_blackhole blackhole_sources blackhole_update_interval {RoutingGlobalKeys}");
+            $"enable_transport static_transport_identity share_instance instance_name shared_instance_type shared_instance_port instance_control_port rpc_key network_identity enable_remote_management enable_interface_management remote_management_allowed respond_to_probes use_implicit_proof panic_on_interface_error local_hops_delta link_mtu_discovery force_shared_instance_bitrate discover_interfaces required_discovery_value interface_discovery_sources autoconnect_discovered_interfaces autoconnect_unverified_implementations autoconnect_interface_mode autoconnect_interface_gravity autoconnect_announces_to_internal publish_blackhole blackhole_sources blackhole_update_interval {RoutingGlobalKeys}");
         ValidateKeys(logging, "logging", "loglevel logtimestamps");
         var enableTransport = reticulum.TryGetValue("enable_transport", out var et) && ParseBool(et, "enable_transport");
         var routing = ParseRouting(reticulum);
@@ -415,6 +419,8 @@ public static partial class RnsdConfigParser
             RespondToProbes = Bool("respond_to_probes"),
             UseImplicitProof = Bool("use_implicit_proof", true),
             PanicOnInterfaceError = Bool("panic_on_interface_error"),
+            LocalHopsDelta = Bool("local_hops_delta"),
+            LinkMtuDiscovery = Bool("link_mtu_discovery", true),
             EnableInterfaceManagement = Bool("enable_interface_management", true),
             RemoteManagementAllowed = Hashes(reticulum, "remote_management_allowed"),
             SharedInstance = new SharedInstanceOptions
@@ -425,6 +431,7 @@ public static partial class RnsdConfigParser
                 SocketPath = sharedType == "tcp" || !LocalSharedPlatformPolicy.SupportsAbstractUnixSockets ? null : instanceName,
                 LocalInterfacePolicy = LocalSharedPlatformPolicy.ForCurrentPlatform(),
                 RpcKey = Value("rpc_key") is { } rpc ? Hex(rpc, "rpc_key") : null,
+                ForcedBitrate = Value("force_shared_instance_bitrate") is { } forced ? ParseForcedBitrate(forced) : null,
             },
             Discovery = new DiscoveryOptions
             {
@@ -461,6 +468,23 @@ public static partial class RnsdConfigParser
         _ => throw new FormatException($"'{key}' must be yes or no, got '{text}'."),
     };
 
+    /// <summary>
+    /// ConfigObj <c>as_int</c> (Python <c>int()</c>: surrounding whitespace, a sign and single underscores between digits).
+    /// Non-positive rates are rejected: upstream disables pacing for zero on a server and fails for zero or negative rates elsewhere.
+    /// </summary>
+    internal static long ParseForcedBitrate(string text)
+    {
+        var value = text.Trim();
+        var body = value.StartsWith('+') || value.StartsWith('-') ? value[1..] : value;
+        if (body.Length == 0 || body[0] == '_' || body[^1] == '_' || body.Contains("__", StringComparison.Ordinal)
+            || body.Any(ch => ch is not ('_' or (>= '0' and <= '9')))
+            || !long.TryParse(value.Replace("_", "", StringComparison.Ordinal), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var bitrate))
+            throw new FormatException($"[reticulum] 'force_shared_instance_bitrate' must be an integer, got '{text}'.");
+        if (bitrate < 1)
+            throw new FormatException($"[reticulum] 'force_shared_instance_bitrate' must be a positive number of bits per second, got '{text}'.");
+        return bitrate;
+    }
+
     private static InterfaceMode ParseMode(string text, string name) => Scalar(text).ToLowerInvariant() switch
     {
         "full" => InterfaceMode.Full,
@@ -483,7 +507,7 @@ public static partial class RnsdConfigParser
     {
         var keys = supported.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var key in values.Keys)
-            if (!keys.Contains(key)) throw new FormatException($"[{section}] '{key}' is unsupported by this native runtime; it would have no effect.");
+            if (!keys.Contains(key)) throw new FormatException($"[{section}] '{key}' is not supported by DotReticulum's native rnsd. It may be an upstream option that is not implemented here, or a misspelling. Remove it to start; rnsd refuses rather than silently ignoring it. See https://github.com/dennispayne/DotReticulum/blob/main/docs/rnsd.md");
     }
 
     private static byte[] Hex(string value, string key)

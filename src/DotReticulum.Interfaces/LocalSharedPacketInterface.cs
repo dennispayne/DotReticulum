@@ -48,8 +48,21 @@ public sealed class LocalSharedPacketInterface : IPacketInterface, IPacketInterf
 {
     public const int HardwareMtu = 262144;
     int IPacketInterface.HardwareMtu => HardwareMtu;
-    public long Bitrate => 1_000_000_000;
+    public const long DefaultBitrate = 1_000_000_000;
+    public long Bitrate => ForcedBitrate ?? DefaultBitrate;
+
+    /// <summary>
+    /// Upstream <c>force_shared_instance_bitrate</c>: reports this bitrate and paces each outgoing packet by its
+    /// serialization time at that rate. Null keeps the unthrottled default.
+    /// </summary>
+    public long? ForcedBitrate
+    {
+        get => forcedBitrate;
+        init => forcedBitrate = value is < 1 ? throw new ArgumentOutOfRangeException(nameof(value), "A forced bitrate must be positive.") : value;
+    }
+
     public bool SupportsMtuDiscovery => true;
+    private readonly long? forcedBitrate;
     private readonly EndPoint endpoint;
     private readonly TimeSpan reconnectDelay;
     private readonly TimeSpan connectTimeout;
@@ -125,12 +138,12 @@ public sealed class LocalSharedPacketInterface : IPacketInterface, IPacketInterf
     {
         ["rxb"] = ReceivedBytes, ["txb"] = SentBytes, ["status"] = IsConnected,
         ["tx_write_pending_bytes"] = PendingWriteBytes,
-        ["peer"] = endpoint.ToString(), ["bitrate"] = 1_000_000_000L, ["mtu"] = HardwareMtu,
+        ["peer"] = endpoint.ToString(), ["bitrate"] = Bitrate, ["mtu"] = HardwareMtu,
     };
     private Connection NewConnection(Socket socket) => new(socket,
         count => Interlocked.Add(ref receivedBytes, count), count => Interlocked.Add(ref sentBytes, count),
         count => Interlocked.Add(ref pendingWriteBytes, count),
-        count => { if (count > 0) sleepPause?.RecordActivity(); });
+        count => { if (count > 0) sleepPause?.RecordActivity(); }, () => ForcedBitrate, timeProvider);
 
     /// <summary>Reserves a connection during election; StartAsync still belongs to the interface manager.</summary>
     public async ValueTask PrepareAsync(CancellationToken token)
@@ -322,13 +335,18 @@ public sealed class LocalSharedPacketInterface : IPacketInterface, IPacketInterf
         private readonly Action<int> sent;
         private readonly Action<int> pendingWrite;
         private readonly Action<int> activity;
-        public Connection(Socket socket, Action<int> received, Action<int> sent, Action<int> pendingWrite, Action<int> activity)
+        private readonly Func<long?> forcedBitrate;
+        private readonly TimeProvider timeProvider;
+        public Connection(Socket socket, Action<int> received, Action<int> sent, Action<int> pendingWrite, Action<int> activity,
+            Func<long?> forcedBitrate, TimeProvider timeProvider)
         {
             stream = new NetworkStream(socket, ownsSocket: true);
             this.received = received;
             this.sent = sent;
             this.pendingWrite = pendingWrite;
             this.activity = activity;
+            this.forcedBitrate = forcedBitrate;
+            this.timeProvider = timeProvider;
         }
         public async IAsyncEnumerable<ReadOnlyMemory<byte>> ReceiveAsync([EnumeratorCancellation] CancellationToken token)
         {
@@ -361,6 +379,11 @@ public sealed class LocalSharedPacketInterface : IPacketInterface, IPacketInterf
             try
             {
                 linked.Token.ThrowIfCancellationRequested();
+                if (framePacket && forcedBitrate() is { } bitrate)
+                {
+                    // Upstream LocalInterface.process_outgoing: sleep len(data) / bitrate * 8 under the send lock before framing.
+                    await Task.Delay(TimeSpan.FromSeconds(data.Length * 8.0 / bitrate), timeProvider, linked.Token).ConfigureAwait(false);
+                }
                 if (framePacket) data = EncodePacket(data);
                 pendingWrite(data.Length);
                 try
@@ -398,8 +421,17 @@ public sealed class LocalSharedPacketInterface : IPacketInterface, IPacketInterf
 public sealed class LocalSharedServerInterface : ISpawningPacketInterface, IPacketInterfaceDiagnostics
 {
     public int HardwareMtu => LocalSharedPacketInterface.HardwareMtu;
-    public long Bitrate => 1_000_000_000;
+    public long Bitrate => ForcedBitrate ?? LocalSharedPacketInterface.DefaultBitrate;
+
+    /// <summary>Upstream <c>force_shared_instance_bitrate</c>; inherited by every accepted client interface.</summary>
+    public long? ForcedBitrate
+    {
+        get => forcedBitrate;
+        init => forcedBitrate = value is < 1 ? throw new ArgumentOutOfRangeException(nameof(value), "A forced bitrate must be positive.") : value;
+    }
+
     public bool SupportsMtuDiscovery => true;
+    private readonly long? forcedBitrate;
     private readonly EndPoint endpoint;
     private readonly int maximumClients;
     private readonly Action<Exception>? diagnostic;
@@ -452,7 +484,7 @@ public sealed class LocalSharedServerInterface : ISpawningPacketInterface, IPack
             ["txb"] = closedSentBytes + clients.Sum(client => client.SentBytes),
             ["tx_write_pending_bytes"] = clients.Sum(client => client.PendingWriteBytes),
             ["status"] = listener is not null && !stop.IsCancellationRequested,
-            ["clients"] = clients.Count, ["bitrate"] = 1_000_000_000L, ["mtu"] = LocalSharedPacketInterface.HardwareMtu,
+            ["clients"] = clients.Count, ["bitrate"] = Bitrate, ["mtu"] = LocalSharedPacketInterface.HardwareMtu,
         };
     }
 
@@ -508,7 +540,7 @@ public sealed class LocalSharedServerInterface : ISpawningPacketInterface, IPack
                                 closedReceivedBytes += captured!.ReceivedBytes;
                                 closedSentBytes += captured.SentBytes;
                             }
-                    }, diagnostic, platformPolicy, timeProvider);
+                    }, diagnostic, platformPolicy, timeProvider) { ForcedBitrate = ForcedBitrate };
                     captured = child;
                     clients.Add(child);
                 }

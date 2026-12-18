@@ -90,6 +90,39 @@ public sealed class LocalSharedPacketInterfaceParityTests
         }
     }
 
+    [Fact]
+    public async Task ForcedBitrateIsReportedInheritedByAcceptedClientsAndPacesFramedWrites()
+    {
+        // Reticulum.py:404-406,431-432 and LocalInterface.process_outgoing: force_shared_instance_bitrate sets the bitrate
+        // and sleeps len(data)/bitrate*8 seconds before each framed write.
+        Assert.Throws<ArgumentOutOfRangeException>(() => new LocalSharedServerInterface(new IPEndPoint(IPAddress.Loopback, 0)) { ForcedBitrate = 0 });
+        var server = new LocalSharedServerInterface(new IPEndPoint(IPAddress.Loopback, 0)) { ForcedBitrate = 8_000 };
+        Assert.Equal(8_000, server.Bitrate);
+        Assert.Equal(8_000L, server.GetDiagnostics()["bitrate"]);
+        var connected = new TaskCompletionSource<LocalSharedPacketInterface>(TaskCreationOptions.RunContinuationsAsynchronously);
+        server.ChildConnected += child => connected.TrySetResult(Assert.IsType<LocalSharedPacketInterface>(child));
+        await using (server)
+        {
+            server.Reserve();
+            await server.StartAsync(CancellationToken.None);
+            await using var client = new LocalSharedPacketInterface(server.LocalEndpoint!);
+            Assert.Equal(LocalSharedPacketInterface.DefaultBitrate, client.Bitrate);
+            await client.StartAsync(CancellationToken.None);
+            await using var peer = await connected.Task.WaitAsync(TestSupport.Patience);
+            Assert.Equal(8_000, peer.ForcedBitrate);
+            Assert.Equal(8_000, peer.Bitrate);
+
+            using var timeout = new CancellationTokenSource(TestSupport.Patience);
+            await using var fromPeer = client.ReceiveAsync(timeout.Token).GetAsyncEnumerator(timeout.Token);
+            var packet = TestSupport.MakePacket(1, 450);
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            await peer.SendAsync(packet, timeout.Token);
+            Assert.True(watch.Elapsed >= TimeSpan.FromSeconds(packet.Length * 8.0 / 8_000 * 0.9), $"Paced write completed after {watch.Elapsed}.");
+            Assert.True(await fromPeer.MoveNextAsync());
+            Assert.Equal(packet, fromPeer.Current.ToArray());
+        }
+    }
+
     private sealed class TestTimeProvider : TimeProvider
     {
         private long timestamp;

@@ -110,6 +110,9 @@ Duplicate settings or interfaces, unclosed quotes, unknown sections and ineffect
 | `[reticulum]` | `required_discovery_value` | Default 16; nonpositive values select the upstream default. Native maximum 256. |
 | `[reticulum]` | `autoconnect_discovered_interfaces`, `autoconnect_unverified_implementations` | Default 0 / `no`. Bounded maximum 1024; nonpositive disables. This is not permission to treat TCP advertisements as Backbone endpoints. |
 | `[reticulum]` | `autoconnect_interface_mode`, `autoconnect_interface_gravity`, `autoconnect_announces_to_internal` | Optional overrides for discovered interfaces. Defaults: mode policy, gravity 0, no internal-announce override. |
+| `[reticulum]` | `local_hops_delta` | `yes`/`no` (default `no`). Disguises the hop count of locally originated packets; see [Local hops delta](#local-hops-delta). |
+| `[reticulum]` | `link_mtu_discovery` | `yes`/`no` (default `yes`). When `no`, links this node initiates do not signal the next-hop hardware MTU, so they stay at the base 500-byte MTU. Responder clamping is unaffected, as upstream. |
+| `[reticulum]` | `force_shared_instance_bitrate` | Integer bits per second (default unset). Overrides the reported bitrate of the shared-instance bearer; see [Forced shared-instance bitrate](#forced-shared-instance-bitrate). |
 | `[reticulum]` | `publish_blackhole`, `blackhole_sources`, `blackhole_update_interval` | Default `no`, no sources, 60 minutes. The interval is clamped to at least 2 minutes; source hashes are deduplicated. |
 | `[logging]` | `loglevel`, `logtimestamps` | Level 0–8; timestamps default `yes`. A created config uses level 4. Without a `loglevel` setting, upstream's initial NOTICE level 3 applies. |
 | `[interfaces]` | `[[Name]]` | One subsection per interface. |
@@ -142,7 +145,7 @@ Unknown types are errors when enabled and ignored when disabled. A registered ty
 
 Statically compiled extensions can be registered through `Runtime.InterfaceFactoryRegistry`. Parsing requires that registry and validates each factory's declared option names. The daemon does not execute upstream Python files from `<config>/interfaces`.
 
-Unrecognized or ineffective controls are rejected. `[reticulum] panic_on_interface_error` is a boolean (default `No`; non-boolean values are configuration errors); see [Panic on interface error](#panic-on-interface-error). Type-specific settings are validated against their bearer and never silently applied to unrelated types. Generic `outgoing=no` controls interface selection, not known-path or explicit low-level sends; see [interface policy](interface-policy.md).
+Unrecognized controls are rejected with "`[section] 'key'` is not supported by DotReticulum's native rnsd". The key may be a valid upstream option that is not implemented here, or a misspelling; upstream Python silently ignores unknown keys, while native `rnsd` refuses to start rather than ignore a setting you may rely on. Remove the key to start. `[reticulum] panic_on_interface_error` is a boolean (default `No`; non-boolean values are configuration errors); see [Panic on interface error](#panic-on-interface-error). Type-specific settings are validated against their bearer and never silently applied to unrelated types. Generic `outgoing=no` controls interface selection, not known-path or explicit low-level sends; see [interface policy](interface-policy.md).
 
 ### Interface access codes
 
@@ -303,3 +306,34 @@ Documented differences:
 - The native shared-instance client (`LocalInterface` equivalent) always reconnects, so it has no unrecoverable teardown.
 - The upstream `AutoInterface` and `WeaveInterface` peer-teardown panic sites are unreachable upstream (callers detach first), so they are not applicable here.
 - After a `TCPClientInterface` send failure without panic, the native client reconnects where upstream tears the interface down. This is existing behavior.
+
+## Local hops delta
+
+With `local_hops_delta = Yes` (upstream `Transport.py`, RNS 1.5.7), the daemon draws a delta of 2–7 once at startup from a cryptographic random source. Eligible locally originated packets leave with that value in the hop byte instead of 0, obscuring their original hop count. The outbound delta applies only when all of these hold:
+
+- the packet's hop count is 0
+- the destination is not `PLAIN` or `GROUP`
+- the egress is not a local shared-instance client
+- this process is not itself a client of a shared instance
+
+Under those conditions it is applied at the same sites as upstream:
+
+- Direct sends and broadcasts replace the hop byte.
+- A packet to a destination more than one hop away gets a transport header (HEADER_2, next-hop transport ID) whose hop byte is the delta.
+- An announce with a HEADER_1 header is converted to HEADER_2, using the delta as the hop byte and this node's transport identity hash as the transport ID.
+- Locally originated proofs use the delta.
+- When this node is a shared instance, traffic forwarded from its local clients to the network uses the delta, as do link-table and reverse-path proofs and link traffic.
+- A HEADER_2 packet delivered to a local client at its final hop is stripped to HEADER_1.
+
+`No` (the default) leaves all hop bytes unchanged. Expected bytes are generated by executing the pinned upstream `Transport._outbound`, `should_apply_delta` and `mangle_hops` (`tests/DotReticulum.Transport.Tests/GenerateHopsDeltaVectors.py`).
+
+Bounded differences:
+
+- Upstream transmits a transport-inserted announce even when the 16-byte insertion pushes it past the 500-byte MTU. Native reports the oversized send as a failure.
+- Upstream's shared-instance-client transport insertion for one-hop paths (`Transport.py` 1405–1409) has no native equivalent. Shared clients never apply the delta, in both implementations.
+
+## Forced shared-instance bitrate
+
+`force_shared_instance_bitrate` is parsed like Python `int()`: surrounding whitespace, an optional sign and single underscores between digits are accepted. Native additionally requires a value of at least 1, because upstream divides by it on the client side. The value replaces the 1 Gbit/s default reported by the shared-instance bearer. It applies to the server, its accepted local clients, and this process when it is a client. Framed writes are paced to that bitrate, and first-hop receipt timeouts use it.
+
+Upstream also re-optimises the shared interface's hardware MTU from the forced bitrate. Native keeps the shared-bearer MTU fixed, so only the bitrate, the pacing and timeouts derived from the bitrate are affected. Upstream's client-side simulated latency is reflected only through the bitrate used in native first-hop timeout calculations.

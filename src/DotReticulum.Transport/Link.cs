@@ -298,7 +298,9 @@ public sealed partial class Link
         var seed = fixedSigSeed ?? Ed25519.GenerateSeed();
         var pub = X25519.GetPublicKey(prv);
         var sigPub = Ed25519.GetPublicKey(seed);
-        var mtu = Math.Min(InterfaceMtu(mgr.Router.Engine.GetPath(destinationHash)?.Interface), MaximumOperationalMtu);
+        var mtu = mgr.Router.LinkMtuDiscovery
+            ? Math.Min(InterfaceMtu(mgr.Router.Engine.GetPath(destinationHash)?.Interface), MaximumOperationalMtu)
+            : Packet.Mtu;
         byte[] requestData = [.. pub, .. sigPub, .. SignallingBytes(mtu, ModeAes256Cbc)];
         var request = Packet.Create(PacketType.LinkRequest, DestinationType.Single, destinationHash, requestData);
         var link = new Link(mgr, true, LinkIdFromRequest(request), destinationHash, null, destinationIdentity)
