@@ -17,7 +17,8 @@ BeforeAll {
     $cli = (Resolve-Path -LiteralPath $Application).Path
     $pythonExecutable = (Resolve-Path -LiteralPath $Python).Path
     $reference = (Resolve-Path -LiteralPath $Upstream).Path
-    $pin = 'a29bfb51c468945c96a1ee22cae0114e993e2391'
+    . (Join-Path $PSScriptRoot '..\..\Compatibility\Support\Reference.ps1')
+    $pin = (Get-ReferencePin -LegacyRegression:($env:DOTRETICULUM_LEGACY_REGRESSION -eq '1')).Revision
 
     function Start-GitRemoteProcess {
         param(

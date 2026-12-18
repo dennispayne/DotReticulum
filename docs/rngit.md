@@ -10,7 +10,7 @@ Git over Reticulum uses URLs in the format `rns://DESTINATION/GROUP/REPOSITORY`.
 
 These tools are experimental and AI-assisted. They are not official or endorsed Reticulum utilities. All network operations use the .NET Reticulum stack. Git is used locally for repository operations, and Python is used only by the optional reference-test harness.
 
-The compatibility target is Reticulum (RNS) 1.5.7 at `a29bfb51c468945c96a1ee22cae0114e993e2391`, with LXMF 1.2.1 in the reference environment. Stored vectors retain their source revision, including `e40191b3d193b46b7f2d8a44424a594cd758839b` where applicable. See [versioning](../README.md#versioning) for tool version numbers.
+The project targets Reticulum (RNS) 1.6.2, but the native helper has not implemented the network stamps required by enforcing peers. The existing unstamped Git interoperability results use RNS 1.5.7; stored vectors retain their original source revisions. See [versioning](../README.md#versioning).
 
 The Reticulum-hosted upstream repository is `rns://7649a50d84610232d1416b41d2896aff/reticulum/reticulum`, and GitHub is a comparison mirror. Do not treat this locator as authenticated publisher provenance. Git object consistency is not the same as publisher or release-signature authentication.
 

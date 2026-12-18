@@ -13,10 +13,11 @@ memory when the reference implementation can establish it.
 ## Authority and project context
 
 - The authoritative reference is the Reticulum-hosted repository at
-  `rns://7649a50d84610232d1416b41d2896aff/reticulum/reticulum`, pinned for
-  current live tests to commit `a29bfb51c468945c96a1ee22cae0114e993e2391`
-  (RNS 1.5.7). GitHub `markqvist/Reticulum` is a secondary mirror, used by CI
-  only to provision that pin.
+  `rns://7649a50d84610232d1416b41d2896aff/reticulum/reticulum`. The current
+  reference is the authenticated 1.6.2 release, commit
+  `88bbf939a8e2a3b61f2504d011cfd685c9de290c`. GitHub `markqvist/Reticulum`
+  is a comparison mirror and object source for CI, not a publisher trust source.
+  Verified 1.5.7 peers remain separate for existing unstamped regressions.
 - Never run hosted `rns://` retrieval or page checks (for example
   `tests\Receive-Reference.ps1` or `tests\Interop\CheckNomadCitation.cs`)
   unattended or in loops; hosted access is rare, manual and human-initiated (#59).

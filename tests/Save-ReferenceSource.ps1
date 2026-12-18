@@ -18,6 +18,8 @@ Git URL to fetch the pin from. Defaults to the GitHub comparison mirror; any oth
 recorded as a generic Git source rather than the mirror.
 .PARAMETER TimeoutSeconds
 Timeout for each Git subprocess, from 1 through 3600 seconds. Defaults to 600.
+.PARAMETER LegacyRegression
+Provisions the separate 1.5.7 reference for unstamped Integration regressions.
 .EXAMPLE
 .\Save-ReferenceSource.ps1 -Directory ..\TestResults\reference-source
 .EXAMPLE
@@ -27,7 +29,8 @@ Timeout for each Git subprocess, from 1 through 3600 seconds. Defaults to 600.
 param(
     [Parameter(Mandatory)] [string] $Directory,
     [ValidateNotNullOrEmpty()] [string] $Url,
-    [ValidateRange(1, 3600)] [int] $TimeoutSeconds = 600
+    [ValidateRange(1, 3600)] [int] $TimeoutSeconds = 600,
+    [switch] $LegacyRegression
 )
 
 $ErrorActionPreference = 'Stop'
@@ -35,8 +38,9 @@ $ErrorActionPreference = 'Stop'
 $mirror = Get-CompatibilityReferenceMirror
 if (!$Url) { $Url = $mirror }
 if (Test-Path -LiteralPath $Directory) { throw 'Reference source directory must be fresh.' }
-$pin = Get-CompatibilityReferenceRevision
-$pinnedTree = Get-CompatibilityReferenceTree
+$reference = Get-ReferencePin -LegacyRegression:$LegacyRegression
+$pin = $reference.Revision
+$pinnedTree = $reference.Tree
 
 function Invoke-Git([string[]] $Arguments) {
     $result = Invoke-TestProcess git $Arguments -TimeoutSeconds $TimeoutSeconds

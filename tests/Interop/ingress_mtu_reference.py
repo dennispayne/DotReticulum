@@ -15,9 +15,9 @@ import sys
 from types import SimpleNamespace
 
 sys.dont_write_bytecode = True
-from reference_environment import verify_reference, PINNED_RNS_SHA
+from reference_environment import verify_reference
 
-verify_reference()
+reference_revision = verify_reference()
 import RNS
 from RNS.Interfaces.UDPInterface import UDPInterface
 
@@ -174,7 +174,7 @@ finally:
     interface.server.shutdown()
     interface.server.server_close()
 
-print(json.dumps({"revision": PINNED_RNS_SHA, "rns_version": RNS.__version__,
+print(json.dumps({"revision": reference_revision, "rns_version": RNS.__version__,
                   "module": str(Path(RNS.__file__).resolve()),
                   "source_sha256": {
                       path: hashlib.sha256((Path(os.environ["DOTRETICULUM_UPSTREAM"]) / path).read_bytes()).hexdigest()

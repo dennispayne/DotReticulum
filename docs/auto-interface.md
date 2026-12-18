@@ -88,4 +88,4 @@ IPv6 multicast membership and link-local addressing are required. Windows x64 an
 - `AutoLiveTests`, when explicitly enabled, runs the pinned Python implementation and the .NET interface in two Linux network namespaces, in raw and IFAC modes. This is software interoperability across namespaces, not physical LAN or mobile support.
 - `AutoMulticastTests` is a separate opt-in local multicast self-echo check.
 
-Reference vectors and live adapters use the pinned RNS 1.5.7 source at `a29bfb51c468945c96a1ee22cae0114e993e2391`.
+These reference vectors and live results used RNS 1.5.7 at `a29bfb51c468945c96a1ee22cae0114e993e2391`.

@@ -16,7 +16,7 @@ import uuid
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "Interop"))
-from reference_environment import verify_reference, PINNED_RNS_SHA
+from reference_1_5_7 import verify_reference, PINNED_RNS_SHA
 verify_reference()
 import RNS
 from GenerateResourceVectors import make_link, fixed_random_hash, counter, xor

@@ -9,6 +9,7 @@ internal static class CliSupport
     private static readonly string[] LevelNames = ["CRITICAL", "ERROR", "WARNING", "NOTICE", "INFO", "VERBOSE", "DEBUG", "PATHING", "EXTREME"];
 
     public const int HashHexLength = Identity.HashSize * 2;
+    public static string ReferenceRnsVersion { get; } = typeof(CliSupport).Assembly.GetName().Version!.ToString(3);
 
     public static bool TryParseHash(string? text, out byte[] hash)
     {

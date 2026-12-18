@@ -46,7 +46,7 @@ public static class RnprobeApp
                 return 2;
             }
             if (options.Help) { output.WriteLine(Usage); return 0; }
-            if (options.Version) { output.WriteLine("rnprobe 1.5.7"); return 0; }
+            if (options.Version) { output.WriteLine($"rnprobe {CliSupport.ReferenceRnsVersion}"); return 0; }
             if (options.Hash is null)
             {
                 output.WriteLine();

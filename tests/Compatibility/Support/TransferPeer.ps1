@@ -14,7 +14,7 @@ function New-CompatibilityTransferEndpoint {
 function New-CompatibilityTransferConfig {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPlainTextForPassword', '', Justification = 'Public test-only IFAC fixture values are intentionally written to owned upstream config files.')]
     param([string] $Directory, [int] $Port, [switch] $Server,
-        [string] $NetworkName, [string] $Passphrase)
+        [string] $NetworkName, [string] $Passphrase, [switch] $Stamped)
     $null = New-Item -ItemType Directory -Path $Directory -Force
     $endpoint = if ($Server) { "listen_ip = 127.0.0.1`nlisten_port = $Port" }
         else { "target_host = 127.0.0.1`ntarget_port = $Port" }
@@ -34,6 +34,7 @@ enabled = yes
 $endpoint
 $authentication
 "@ | Set-Content -LiteralPath (Join-Path $Directory 'config') -Encoding utf8
+    if ($Stamped) { Add-CompatibilityStampConfiguration $Directory }
     $Directory
 }
 
@@ -50,9 +51,9 @@ function New-CompatibilityTransferPair {
         Candidate = New-CompatibilityTransferEndpoint $Context
         Reference = New-CompatibilityTransferEndpoint $Context -Reference
         CandidateConfig = New-CompatibilityTransferConfig (Join-Path $root 'candidate') $port `
-            -NetworkName $NetworkName -Passphrase $Passphrase
+            -NetworkName $NetworkName -Passphrase $Passphrase -Stamped:($Context.Implementation -eq 'Upstream')
         ReferenceConfig = New-CompatibilityTransferConfig (Join-Path $root 'reference') $port -Server `
-            -NetworkName $NetworkName -Passphrase $Passphrase
+            -NetworkName $NetworkName -Passphrase $Passphrase -Stamped
     }
 }
 

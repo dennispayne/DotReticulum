@@ -85,17 +85,26 @@ contacts the hosted repository node or public
 Reticulum gateways. CI provisions the pinned upstream source from the GitHub
 comparison mirror and strictly verifies the pinned commit and tree; object
 integrity is not publisher authentication. That provisioned reference supplies
-the Compatibility cases, the Python baseline and reference-dependent Integration
-cases.
+the Compatibility cases and Python baseline. CI separately provisions the
+verified 1.5.7 peer for the existing unstamped Integration regressions; those
+results are not evidence of 1.6.2 interoperability.
 
-Compatibility test T001 has each candidate's Git client (the native `rngit` for
-DotReticulum, the pinned Python Git helper for the Upstream baseline) retrieve
+Compatibility test T001 asks each candidate's Git client (native `rngit` or
+the pinned Python Git helper) to retrieve
 initially missing pinned objects over Reticulum from an actual pinned upstream
 `rngit` server that the harness runs on loopback on each platform. This is a
 seeded incremental fetch from a local host, not public-network retrieval, a full
 clone, push, hosting or publisher authentication. The remaining Compatibility
-cases depend on the provisioned reference, not on T001 passing. Cases that
-cannot run remain not run or unavailable.
+cases depend on the provisioned reference, not on T001 passing.
+
+The 1.6.2 Python peers generate and enforce stamps using the supported `[stamps]`
+settings at cost/value 8 and at most two workers, rather than the production
+default costs. The T001 server also sets its advertised `rngit` link cost to 8
+instead of the utility's own default of 18. These loopback tests do not
+establish production stamp timing.
+DotReticulum cases that require stamped network exchanges are explicitly
+skipped until implementation; standalone cases still run. `-ProbeStampInterop`
+executes the skipped scenarios for diagnosis and retains their actual outcomes.
 
 The [claims snapshot](Claims.md) shows the published Test run, including failed
 and unavailable outcomes, with links to individual tests and their evidence.

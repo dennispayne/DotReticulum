@@ -14,7 +14,7 @@ Remaining work is tracked in [TODO.md](../TODO.md). Development chronology, comm
 
 These rules apply to every change.
 
-- **The pinned upstream is authoritative.** The reference is the Reticulum-hosted repository, currently pinned to `a29bfb51c468945c96a1ee22cae0114e993e2391` (RNS 1.5.7). The GitHub repository is a secondary comparison mirror, used by CI only to provision the already-chosen pin.
+- **The pinned upstream is authoritative.** The Reticulum reference is pinned to the maintainer-signed RNS 1.6.2 release, commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`. CI uses the comparison mirror to provision the already-chosen pin, not to determine which release to trust.
 - **Leave the hosted node alone in automation.** Unattended automation, including CI and agents, must not contact the hosted repository node or public Reticulum gateways. Hosted access is rare, manual and human-initiated, uses one persistent client identity, and follows the operator's requests ([#59](https://github.com/dennispayne/DotReticulum/issues/59)).
 - **Never invent wire formats, primitives or fragmentation schemes.** Read the upstream source, and when you are unsure, execute it to produce evidence. Match it byte for byte.
 - **Generate reference vectors by executing upstream.** Protocol changes need vectors produced by running the upstream Python implementation, never written by hand or taken from our own output. Record the exact upstream revision and generation method in the test.
@@ -71,7 +71,7 @@ Install-Module PSScriptAnalyzer -RequiredVersion 1.24.0 -Scope CurrentUser -Repo
 
 ### The pinned Python reference
 
-The default test suite and coverage reporting need no Python. Live interoperability tests need an unmodified working checkout of the pinned upstream and an isolated Python virtual environment with LXMF pinned to 1.2.1.
+The default test suite and coverage reporting need no Python. Live interoperability tests need a verified working checkout of the appropriate reference and an isolated Python virtual environment with LXMF pinned to 1.2.1.
 
 Provision the reference from the GitHub comparison mirror at the exact pin; this is what CI does, and it never contacts the hosted repository node. The scripted path is:
 
@@ -84,12 +84,14 @@ pwsh -NoProfile -File tests\Initialize-Reference.ps1 -Bundle TestResults\referen
 
 `tests\Receive-Reference.ps1` retrieves the pinned objects from the hosted `rns://` node with our own .NET `rngit` (see [rngit.md](../docs/rngit.md)). It is only for rare, human-initiated use, such as verifying a new release before moving the pin. Pass `-ClientIdentity` with a persistent identity file so every manual run presents the same recognizable client; without it the run generates a throwaway identity and warns. It must not be looped, retried or scheduled, and refuses to run under CI ([#59](https://github.com/dennispayne/DotReticulum/issues/59)).
 
-Then point the live harnesses at the result:
+Point the Compatibility harness at the 1.6.2 result:
 
 - `DOTRETICULUM_UPSTREAM` selects the checkout.
 - `DOTRETICULUM_PYTHON` selects the virtual environment's interpreter.
 
-The harnesses verify the imported source and Git revision, and LXMF harnesses also verify the package version. Existing vectors and their reproduction generators still identify the older revision that actually generated them (`e40191b3d193b46b7f2d8a44424a594cd758839b`). Reproducing those requires that historical checkout, not the current live pin.
+The harnesses verify the imported source, Git revision and reference version. LXMF harnesses also verify that package. Stored vectors and their reproduction scripts retain the revision that actually generated each fixture; reproducing them requires that historical checkout, not the current pin.
+
+The existing unstamped mixed-peer Integration regressions still use RNS 1.5.7. Provision a separate bundle and environment by passing `-LegacyRegression` to both scripts above, with different directories. Point `DOTRETICULUM_UPSTREAM` and `DOTRETICULUM_PYTHON` at that checkout and interpreter and set `DOTRETICULUM_LEGACY_REGRESSION=1` for the regression run. `Invoke-ContractIntegration.ps1` verifies that profile itself when given the legacy paths via `-Python` and `-Upstream` (or `DOTRETICULUM_LEGACY_PYTHON` and `DOTRETICULUM_LEGACY_UPSTREAM`). These results are not 1.6.2 Compatibility evidence.
 
 ## Building and testing
 
@@ -268,7 +270,7 @@ CI's **Compatibility** jobs still exercise Git over Reticulum as an advertised f
 - Receives nonzero Git bundle bytes over Reticulum.
 - Verifies strict fsck and the exact pinned commit and tree.
 
-This is a seeded incremental fetch from a local host, not public-network retrieval, a full clone, push, hosting or publisher authentication. The upstream baseline's adapter only observes bundle sizes and delegates request and fetch processing to upstream, without a wire shim. Dependency versions are recorded in `tests\Interop\reference-requirements.txt`, and the actually imported modules are checked before testing.
+This is a seeded incremental fetch from a local host, not public-network retrieval, a full clone, push, hosting or publisher authentication. The upstream baseline's adapter only observes bundle sizes and delegates request and fetch processing to upstream, without a wire shim. Dependency versions are recorded in `tests\Interop\reference_environment.py` and `tests\Interop\reference-requirements.txt`, and the actually imported modules are checked before testing.
 
 When something is missing:
 
@@ -375,12 +377,12 @@ Before you open a pull request:
 
 DotReticulum's version is the targeted upstream RNS version plus a git-height build number (see the README's [Versioning](../README.md#versioning) section). Anyone may take the project to the next upstream release, for example 1.5.8:
 
-1. Have a human retrieve the new upstream manually with our own `rngit fetch` (or `tests\Receive-Reference.ps1`) from `rns://7649a50d84610232d1416b41d2896aff/reticulum/reticulum`, presenting one persistent client identity (`-ClientIdentity`). Run it once, not in a loop or schedule, and follow any request from the node's operator ([#59](https://github.com/dennispayne/DotReticulum/issues/59)). Verify the Git objects and compare them against the [GitHub mirror](https://github.com/markqvist/Reticulum). The mirror is for comparison and CI provisioning, never the origin of a pin.
-2. Update `PINNED_RNS_SHA`, the pinned tree and the LXMF version the harness checks (if needed) in `tests/Interop/reference_environment.py`, and the commit text in this file and the README. CI then provisions that verified pin from the mirror. [DotReticulum.Ecosystem](https://github.com/dennispayne/DotReticulum.Ecosystem) keeps its own copy of that file and its own submodule pin; update it separately.
-3. Regenerate affected vectors by executing the new upstream, recording the new revision. Do not relabel older vectors.
+1. Prefer one human-run retrieval with our own Git helper from the primary `rns://` repository, with the existing persistent identity and in accordance with [#59](https://github.com/dennispayne/DotReticulum/issues/59). Where that route is unavailable, an explicit pin update can use a release tag authenticated against an independently known maintainer identity, even when the objects are supplied by the [comparison mirror](https://github.com/markqvist/Reticulum). Verify the exact tag, peeled commit and tree, run strict Git object checks, and record signature evidence separately from retrieval provenance. Do not authorize retries or infer trust from the mirror or tagger field.
+2. Update `PINNED_RNS_SHA`, `PINNED_RNS_TREE`, `PINNED_RNS_VERSION` and, if needed, the LXMF version in `tests/Interop/reference_environment.py`. Update the README and exact claim citation locations. CI provisions that verified pin from the mirror. [DotReticulum.Ecosystem](https://github.com/dennispayne/DotReticulum.Ecosystem) tracks a separate pin.
+3. Generate new vectors by executing the new upstream when implementing changed contracts. Keep existing vectors and their provenance for regression coverage.
 4. Review upstream changes since the old pin, update the code and `TODO.md` as appropriate, and run the live suites.
 5. Re-check the reference-side shims described below against the new upstream.
-6. Edit `version.json` to the new upstream number (the build height resets) and update the "reference RNS x.y.z" strings in the applications' `--version`/help output.
+6. Edit `version.json` to the new target (the build height resets) and verify the applications' `--version`/help output.
 7. Record the change in `.github/development-history.md`.
 
 ### Reference-side shims

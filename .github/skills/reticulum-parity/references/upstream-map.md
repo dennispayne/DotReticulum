@@ -1,9 +1,9 @@
 # RNS subsystem and source map
 
-This is a navigation aid for the pinned RNS 1.5.7 implementation, not a
+This is a navigation aid for the pinned RNS implementation, not a
 replacement specification. Resolve the checkout from `DOTRETICULUM_UPSTREAM`,
-verify it against commit `a29bfb51c468945c96a1ee22cae0114e993e2391`, and follow
-the concrete call graph for the behavior under investigation. The Python
+verify it against the appropriate pin in `tests\Interop\reference_environment.py`,
+and follow the concrete call graph for the behavior under investigation. The Python
 reference defines observable behavior; DotReticulum's .NET-specific lifecycle
 and safety decisions are documented separately.
 
@@ -15,6 +15,7 @@ and safety decisions are documented separately.
 | Destination types, names, hashes, announce construction and validation | `RNS/Destination.py` | `RNS/Identity.py`, announce handling in `RNS/Transport.py` |
 | Packet header, flags, hashes, serialization and parser limits | `RNS/Packet.py` | `RNS/Transport.py`, bearer interface framing and packet consumers |
 | Path table, announces, routing, modes, proofs, receipts, tunnels and transport state | `RNS/Transport.py` | `RNS/Packet.py`, `RNS/Interface.py`, `RNS/Link.py`, persistence and callbacks |
+| Network stamps (not yet implemented in DotReticulum) | `RNS/Stamps.py` | `[stamps]` in `RNS/Reticulum.py`, stamp consumers in `RNS/Transport.py`, `RNS/Destination.py`, and `RNS/Link.py` |
 | Link handshake, encryption, proofs, requests/responses, RTT and MTU | `RNS/Link.py` | `RNS/Transport.py`, destination crypto, resources/channels |
 | Segmented resource transfer, compression, proof and recovery | `RNS/Resource.py` | `RNS/Link.py`, `RNS/Transport.py`, transfer callbacks and storage |
 | Reliable channel framing, ordering, windows and buffers | `RNS/Channel.py`, `RNS/Buffer.py` | `RNS/Link.py`, stream/application consumers |

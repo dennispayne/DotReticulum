@@ -93,7 +93,7 @@ def main():
     os.environ["DOTRETICULUM_UPSTREAM"] = str(root)
     sys.path.insert(0, str(root))
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Interop"))
-    from reference_environment import verify_reference
+    from reference_1_5_7 import verify_reference
     verify_reference()
     import RNS
     modules = [importlib.import_module("RNS.Interfaces." + name) for name in

@@ -69,7 +69,7 @@ public static class RnxApp
                 {
                     case "-h" or "--help" or "-?": output.WriteLine(Usage); return 0;
                     case "--": positionalOnly = true; break;
-                    case "--version": output.WriteLine("rnx DotReticulum (experimental; reference RNS 1.5.7)"); return 0;
+                    case "--version": output.WriteLine($"rnx DotReticulum (experimental; target RNS {CliSupport.ReferenceRnsVersion})"); return 0;
                     case "--config" or "-c": o.Config = NextValue(); break;
                     case "-l" or "--listen": o.Listen = true; break;
                     case "--allow-execution": o.AllowExecution = true; break;

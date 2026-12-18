@@ -58,7 +58,7 @@ public static class RnpathApp
                 return 2;
             }
             if (options.Help) { output.WriteLine(Usage); return 0; }
-            if (options.Version) { output.WriteLine("rnpath 1.5.7"); return 0; }
+            if (options.Version) { output.WriteLine($"rnpath {CliSupport.ReferenceRnsVersion}"); return 0; }
             if (!options.DropAnnounces && !options.Table && !options.Rates && options.Destination is null
                 && !options.DropVia && !options.Blackholed)
             {

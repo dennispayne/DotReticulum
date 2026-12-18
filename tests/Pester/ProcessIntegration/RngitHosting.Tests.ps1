@@ -162,7 +162,8 @@ Describe 'Native repository hosting CLI' -Tag E2E {
     It 'discovers actual utility filenames and preserves ordinary Git clone, Unicode ref push and fetch' -Tag 'Contract:UTIL-RNGIT-004' {
         $alias = Invoke-TestProcess (Join-Path $helperDirectory.FullName "rngit$suffix") @('--version')
         $alias.Code | Should -Be 0 -Because $alias.Error
-        $alias.Output | Should -Match 'rngit 1.5.7'
+        $targetVersion = (Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\..\..\version.json') -Raw | ConvertFrom-Json).version
+        $alias.Output.Trim() | Should -BeExactly "rngit $targetVersion"
         $signing = Invoke-TestProcess (Join-Path $helperDirectory.FullName "rngcs$suffix") @('-h')
         $signing.Code | Should -Be 0 -Because $signing.Error
         $clone = Join-Path $root.FullName 'clone'

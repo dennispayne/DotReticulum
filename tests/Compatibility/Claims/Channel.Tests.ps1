@@ -11,6 +11,8 @@ BeforeAll {
 # executes no commands. This bounds C009 to ordered Channel delivery and the
 # Buffer StreamDataMessage encoding, not RawChannelReader/Writer APIs or loss.
 Describe 'Channel stream delivery through actual executable consumers' {
+    BeforeEach { Assert-CompatibilityStampSupport $Context }
+
     It 'persists exact ordered stream bytes in both directions with upstream Channel and Buffer message codecs' -Tag 'T057', 'C009' {
         if ($Context.Implementation -eq 'Upstream' -and $IsWindows) {
             Set-ItResult -Skipped -Because 'The pinned upstream rnsh CLI requires POSIX; its shared baseline runs on Linux.'

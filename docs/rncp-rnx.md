@@ -217,7 +217,7 @@ A higher-priority file masks lower-priority files, even when it is empty. Each a
 
 The current user's `~` expands in local identity, send, save and fetch-jail paths. Remote fetch paths are expanded on the listener.
 
-Both parsers accept short-option clusters, attached short values, long `--option=value` and `--` before positional arguments. Incomplete invocations print help and return 0; malformed options return 2. Diagnostics go to stderr. `--version` identifies DotReticulum and reference RNS 1.5.7 rather than claiming to be the upstream executable.
+Both parsers accept short-option clusters, attached short values, long `--option=value` and `--` before positional arguments. Incomplete invocations print help and return 0; malformed options return 2. Diagnostics go to stderr. `--version` identifies DotReticulum and its current reference target rather than claiming to be the upstream executable.
 
 ## Differences from upstream
 

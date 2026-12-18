@@ -8,7 +8,7 @@ import sys
 import threading
 import time
 
-from reference_environment import PINNED_RNS_SHA, verify_reference
+from reference_environment import verify_reference
 
 import RNS
 from RNS.vendor import umsgpack as mp
@@ -29,7 +29,7 @@ def main():
     parser.add_argument("--allowed")
     parser.add_argument("--remote")
     args = parser.parse_args()
-    verify_reference()
+    revision = verify_reference()
     key = bytes.fromhex(args.key)
     if args.mode == "client":
         with multiprocessing.connection.Client(("127.0.0.1", args.control_port), authkey=key) as peer:
@@ -61,7 +61,7 @@ def main():
     node = RNS.Reticulum(configdir=str(config), require_shared_instance=args.mode == "shared-client", loglevel=0)
     incoming = RNS.Destination(None, RNS.Destination.IN, RNS.Destination.PLAIN, "shared", "test")
     incoming.set_packet_callback(lambda data, packet: emit(event="received", packed=packet.raw.hex()))
-    emit(event="ready", upstream=PINNED_RNS_SHA, version=RNS.__version__,
+    emit(event="ready", upstream=revision, version=RNS.__version__,
          module=str(Path(RNS.__file__).resolve()),
          reticulum_sha256=hashlib.sha256((Path(RNS.__file__).parent / "Reticulum.py").read_bytes()).hexdigest(),
          host=node.is_shared_instance, client=node.is_connected_to_shared_instance,

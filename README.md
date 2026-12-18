@@ -41,11 +41,11 @@ These features are a target, not a claim of complete parity. See [Compatibility]
 
 The Python code in the upstream repository is the Reference Implementation of Reticulum. Together with its manual, it defines the Reticulum Protocol. DotReticulum tracks the reference; it does not replace it.
 
-- **Primary home.** Reticulum hosts its own repository on the Reticulum network, retrievable with `rngit` (Git over Reticulum) at `rns://7649a50d84610232d1416b41d2896aff/reticulum/reticulum`. DotReticulum takes its reference pins from this source, retrieved manually by a human with its own .NET `rngit` client when moving to a new release. The hosted node's notice asks users to identify themselves because of automated scrapers; as a predominantly LLM-driven project, DotReticulum voluntarily counts itself among the automated consumers that notice targets, agrees with its sentiment, and keeps its access rare, manual and under one persistent client identity ([#59](https://github.com/dennispayne/DotReticulum/issues/59)). CI never contacts the hosted node or public Reticulum gateways.
-- **GitHub mirror.** [github.com/markqvist/Reticulum](https://github.com/markqvist/Reticulum) is a public mirror of that repository ("all development is happening elsewhere"). It is an easy place to browse the upstream code. CI provisions the already-chosen pinned source from it and strictly verifies the pinned commit and tree; Git object integrity is not publisher authentication. DotReticulum never takes a new reference pin from the mirror.
+- **Primary home.** Reticulum hosts its own repository on the Reticulum network, retrievable with `rngit` (Git over Reticulum) at `rns://7649a50d84610232d1416b41d2896aff/reticulum/reticulum`. The hosted node's notice asks users to identify themselves because of automated scrapers. As a predominantly LLM-driven project, DotReticulum voluntarily follows that notice and keeps access rare, manual and under one persistent client identity ([#59](https://github.com/dennispayne/DotReticulum/issues/59)). CI never contacts the hosted node or public Reticulum gateways.
+- **GitHub mirror.** [github.com/markqvist/Reticulum](https://github.com/markqvist/Reticulum) is a public mirror, not a publisher trust source. CI provisions the already-chosen pin from it and strictly verifies the pinned commit and tree.
 - **Manual.** [reticulum.network/manual](https://reticulum.network/manual/).
 
-The current target is **RNS 1.5.7**, upstream commit `a29bfb51c468945c96a1ee22cae0114e993e2391`.
+The current target is **RNS 1.6.2**, upstream commit `88bbf939a8e2a3b61f2504d011cfd685c9de290c`. The maintainer-signed release tag established this pin; the Git objects came from a local mirror clone after the hosted fetch failed. This was not a successful Reticulum-hosted retrieval.
 
 ## Installation
 
@@ -87,7 +87,7 @@ Raw Curve25519 uses Bouncy Castle, because .NET has no portable raw Ed25519/X255
 
 Live Python interoperability tests exchange traffic with an actual pinned Python reference node, including over loopback. A case that uses a reference-side shim does not establish the corresponding unmodified upstream behavior. Unit vectors and .NET-only round trips are not live Python interoperability.
 
-The [Compatibility claims snapshot](docs/Claims.md) reports individual Pester outcomes for the pinned Python reference and native Linux, macOS and Windows candidates. It links each test to its source and does not infer a claim-level pass. See the [testing guide](docs/testing.md) for the test and CI process.
+The [Compatibility claims snapshot](docs/Claims.md) reports outcomes at the reference revision named in that snapshot, which can predate the current pin. **DotReticulum does not yet support the network stamps enforced by RNS 1.6.2.** Stamp-dependent .NET Compatibility cases are explicitly skipped, not passed. The separate unstamped 1.5.7 regression peer does not provide 1.6.2 interoperability evidence. See the [testing guide](docs/testing.md).
 
 These results are bounded evidence, not comprehensive feature, API, platform or topology parity. A passing scenario covers only its stated inputs, peers, direction, platform and behavior. Software tests do not establish hardware or RF support. The active remaining work is in [TODO.md](TODO.md).
 
@@ -102,13 +102,13 @@ Current acceptance is limited to the existing Windows, Linux x64 and macOS ARM64
 
 ## Versioning
 
-A DotReticulum version is **the upstream RNS release it targets plus a build number**: `1.5.7.<height>`.
+A DotReticulum version is **the upstream RNS release it targets plus a build number**: `1.6.2.<height>`.
 
 - The first three components are the upstream RNS version, entered by hand in [`version.json`](version.json). They change only when the project's reference moves to a new upstream release.
 - The last component is the git height from [Nerdbank.GitVersioning](https://github.com/dotnet/Nerdbank.GitVersioning): the number of commits since the version in `version.json` last changed. It rises with every commit and resets when the upstream number changes.
-- Tool `--version` output reports the upstream RNS version the tool is compatible with ("reference RNS 1.5.7").
+- Tool `--version` output names the target RNS version, not a compatibility guarantee.
 
-So `1.5.7.42` is the forty-second build aimed at RNS 1.5.7. A version number names the target, not completed parity. To move to a newer upstream, see [Moving to a new upstream release](.github/CONTRIBUTING.md#moving-to-a-new-upstream-release).
+So `1.6.2.42` is build 42 aimed at RNS 1.6.2. To move to a newer upstream, see [Moving to a new upstream release](.github/CONTRIBUTING.md#moving-to-a-new-upstream-release).
 
 ### Releases
 

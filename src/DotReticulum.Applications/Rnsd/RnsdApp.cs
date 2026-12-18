@@ -154,7 +154,7 @@ public static class RnsdApp
         if (help) { output.WriteLine(Usage); return 0; }
         if (version)
         {
-            output.WriteLine($"rnsd DotReticulum {typeof(RnsdApp).Assembly.GetName().Version} (experimental; reference RNS 1.5.7)");
+            output.WriteLine($"rnsd DotReticulum {typeof(RnsdApp).Assembly.GetName().Version} (experimental; target RNS {CliSupport.ReferenceRnsVersion})");
             return 0;
         }
         if (example) { output.WriteLine(ExampleConfig); return 0; }

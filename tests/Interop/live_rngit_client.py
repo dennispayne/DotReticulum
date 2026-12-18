@@ -13,7 +13,7 @@ import time
 import RNS
 from RNS.Utilities.rngit.server import ReticulumGitClient
 from RNS.vendor import umsgpack as mp
-from reference_environment import PINNED_RNS_SHA, verify_reference
+from reference_environment import verify_reference
 
 
 def main():
@@ -24,7 +24,7 @@ def main():
     parser.add_argument("--target", required=True)
     args = parser.parse_args()
     sys.stdout.reconfigure(line_buffering=True, encoding="utf-8")
-    verify_reference()
+    revision = verify_reference()
     root = os.path.abspath(args.config)
     os.makedirs(root, exist_ok=True)
     rnsdir = os.path.join(root, "rns")
@@ -60,7 +60,7 @@ def main():
         raise RuntimeError("Reference client link establishment failed")
     print("\n@@" + json.dumps({
         "event": "ready", "dest": client.identity.hash.hex(),
-        "source": RNS.__file__, "pin": PINNED_RNS_SHA,
+        "source": RNS.__file__, "pin": revision,
         "reference_shim": "Close resource before upstream Windows retain move" if os.name == "nt" else None,
     }), flush=True)
     for line in sys.stdin:

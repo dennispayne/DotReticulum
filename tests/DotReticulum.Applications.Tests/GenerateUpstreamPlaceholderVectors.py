@@ -11,7 +11,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests" / "Interop"))
 sys.path.insert(0, os.environ["DOTRETICULUM_UPSTREAM"])
-from reference_environment import verify_reference
+from reference_1_5_7 import verify_reference
 verify_reference(require_lxmf=True)
 from RNS.Utilities import rnir, rnpkg
 from RNS.Resolver import Resolver

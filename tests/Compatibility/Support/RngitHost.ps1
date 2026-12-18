@@ -29,8 +29,10 @@ function Start-CompatibilityRngitHost {
     $info.StandardInputEncoding = [Text.UTF8Encoding]::new($false)
     $info.StandardOutputEncoding = [Text.UTF8Encoding]::new($false)
     $info.StandardErrorEncoding = [Text.UTF8Encoding]::new($false)
+    $stampConfiguration = Join-Path $Configuration 'stamps.ini'
+    Get-CompatibilityStampConfiguration | Set-Content -LiteralPath $stampConfiguration -Encoding utf8NoBOM
     foreach ($argument in @('-u', (Join-Path $PSScriptRoot '..\..\Interop\live_rngit_node.py'), '--config', $Configuration,
-            '--tcp-server-port', "$port", '--repositories', $Repositories)) {
+            '--tcp-server-port', "$port", '--repositories', $Repositories, '--stamp-config', $stampConfiguration)) {
         $info.ArgumentList.Add($argument)
     }
     $reference = (Resolve-Path -LiteralPath $Upstream).Path
@@ -41,7 +43,7 @@ function Start-CompatibilityRngitHost {
     $info.Environment['PYTHONUTF8'] = '1'
     $info.Environment['PYTHONDONTWRITEBYTECODE'] = '1'
     foreach ($key in 'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES',
-        'GITHUB_STEP_SUMMARY', 'GITHUB_ENV', 'GITHUB_OUTPUT', 'GITHUB_PATH', 'GITHUB_STATE') {
+        'GITHUB_STEP_SUMMARY', 'GITHUB_ENV', 'GITHUB_OUTPUT', 'GITHUB_PATH', 'GITHUB_STATE', 'DOTRETICULUM_LEGACY_REGRESSION') {
         $null = $info.Environment.Remove($key)
     }
     $process = [Diagnostics.Process]::Start($info)
@@ -130,6 +132,7 @@ function Invoke-CompatibilityLocalRngitRetrieval {
     $hostRepository = Join-Path $repositories 'reticulum.git'
     $clientRepository = Join-Path $work 'client.git'
     $clientDirectory = Join-Path $work 'client'
+    $clientLog = Join-Path $clientDirectory 'rngit\client_log'
     $hostConfiguration = Join-Path $work 'host'
     $null = New-Item -ItemType Directory -Path $repositories, $clientDirectory, $hostConfiguration
     $server = $null
@@ -144,6 +147,10 @@ function Invoke-CompatibilityLocalRngitRetrieval {
         $null = & $invokeGit @('--git-dir', $clientRepository, 'fetch', '--no-tags', $hostRepository, 'refs/seed/parent:refs/heads/main')
         $null = & $invokeGit @('--git-dir', $hostRepository, 'update-ref', '-d', 'refs/seed/parent')
         $initial = Invoke-TestProcess git @('--git-dir', $clientRepository, 'cat-file', '-e', "$pin^{commit}")
+        if ($Context.Implementation -eq 'Upstream') {
+            $null = New-Item -ItemType Directory -Path (Split-Path $clientLog -Parent)
+            "[logging]`nloglevel = 7" | Set-Content -LiteralPath (Join-Path $clientDirectory 'rngit\client_config') -Encoding utf8NoBOM
+        }
         $server = Start-CompatibilityRngitHost -Python $Context.Python -Upstream $Context.Upstream `
             -Configuration $hostConfiguration -Repositories $repositories
         $configuration = @(
@@ -151,6 +158,7 @@ function Invoke-CompatibilityLocalRngitRetrieval {
             '  [[Local pinned upstream rngit host]]', '    type = TCPClientInterface', '    enabled = yes',
             '    target_host = 127.0.0.1', "    target_port = $($server.Port)"
         ) -join "`n"
+        if ($Context.Implementation -eq 'Upstream') { $configuration += "`n`n$(Get-CompatibilityStampConfiguration)" }
         $configuration | Set-Content -LiteralPath (Join-Path $Directory 'client-interfaces.txt') -Encoding utf8NoBOM
         $url = "rns://$($server.Ready.dest)/fixtures/reticulum.git"
         $fetch = @{
@@ -186,6 +194,10 @@ function Invoke-CompatibilityLocalRngitRetrieval {
                 'helper-stdout.txt', 'helper-stderr.txt', 'bundle-observations.jsonl') {
                 $file = Join-Path $clientDirectory $name
                 if (Test-Path -LiteralPath $file) { Copy-Item -LiteralPath $file -Destination (Join-Path $Directory $name) }
+            }
+            if (Test-Path -LiteralPath $clientLog) {
+                Get-Content -LiteralPath $clientLog -Tail 160 |
+                    Set-Content -LiteralPath (Join-Path $Directory 'python-client-log.txt')
             }
             if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
         }

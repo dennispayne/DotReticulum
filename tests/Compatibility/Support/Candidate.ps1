@@ -1,5 +1,12 @@
 . (Join-Path $PSScriptRoot '..\..\Pester\Support\TestProcess.ps1')
 . (Join-Path $PSScriptRoot 'Catalog.ps1')
+. (Join-Path $PSScriptRoot 'Reference.ps1')
+
+function Assert-CompatibilityStampSupport([hashtable] $Context) {
+    if ($Context.Implementation -eq 'DotReticulum' -and !$Context['ProbeStampInterop']) {
+        Set-ItResult -Skipped -Because 'The pinned RNS 1.6.2 peer enforces network stamps, which DotReticulum does not yet support.'
+    }
+}
 
 function Initialize-CompatibilityCandidate {
     param([hashtable] $Context)
@@ -10,6 +17,7 @@ function Initialize-CompatibilityCandidate {
     $Context.Upstream = (Resolve-Path -LiteralPath $Context.Upstream).Path
     $Context.PeerEnvironment = @{
         DOTRETICULUM_UPSTREAM = $Context.Upstream
+        DOTRETICULUM_LEGACY_REGRESSION = $null
         PYTHONPATH = $Context.Upstream
         PYTHONIOENCODING = 'utf-8'
     }

@@ -14,7 +14,7 @@ public static class UpstreamPlaceholderCli
             {
                 switch (args[i])
                 {
-                    case "--version": await output.WriteLineAsync($"{tool} 1.5.7 (DotReticulum placeholder shell)").ConfigureAwait(false); return 0;
+                    case "--version": await output.WriteLineAsync($"{tool} {CliSupport.ReferenceRnsVersion} (DotReticulum placeholder shell)").ConfigureAwait(false); return 0;
                     case "-h" or "--help":
                         await output.WriteLineAsync($"{tool}: upstream placeholder; initializes Reticulum and exits. No resolution/package operations.\n--config PATH -v/--verbose -q/--quiet --version" +
                             (tool == "rnpkg" ? " --exampleconfig" : "")).ConfigureAwait(false); return 0;

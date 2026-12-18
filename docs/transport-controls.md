@@ -1,6 +1,6 @@
 # Transport controls
 
-Transport controls govern how a DotReticulum node selects routes, schedules packets, limits ingress and egress bursts, tracks receipts, negotiates link MTU and recovers tunnels. Most nodes never need to change them. The defaults follow the pinned reference, RNS 1.5.7 at `a29bfb51c468945c96a1ee22cae0114e993e2391`, and you only need to tune them if you are running a transport node on an unusual or constrained network.
+Transport controls govern how a DotReticulum node selects routes, schedules packets, limits ingress and egress bursts, tracks receipts, negotiates link MTU and recovers tunnels. Most nodes never need to change them. The defaults described here were checked against RNS 1.5.7 at `a29bfb51c468945c96a1ee22cae0114e993e2391`, and you only need to tune them if you are running a transport node on an unusual or constrained network.
 
 DotReticulum is experimental, AI-assisted and not an official Reticulum implementation. Missing or unverified capabilities are listed in [TODO.md](../TODO.md).
 

@@ -2,6 +2,7 @@ param([string] $Application, [string] $Python, [string] $Upstream)
 
 BeforeAll {
     . (Join-Path $PSScriptRoot '..\Support\TestProcess.ps1')
+    $targetVersion = (Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\..\..\version.json') -Raw | ConvertFrom-Json).version
     $cli = (Resolve-Path -LiteralPath $Application).Path
     $executable = if ([IO.Path]::GetExtension($cli) -eq '.dll') { 'dotnet' } else { $cli }
     $prefix = @(if ($executable -eq 'dotnet') { $cli })
@@ -68,7 +69,7 @@ Describe 'File transfer and remote execution process contracts' -Tag E2E, Utilit
         foreach ($tool in 'rnsd', 'rncp', 'rnx') {
             $version = Invoke-TestProcess $executable ($prefix + @($tool, '--version'))
             $version.Code | Should -Be 0
-            $version.Output | Should -Match 'reference RNS 1\.5\.7'
+            $version.Output | Should -Match ([regex]::Escape("target RNS $targetVersion)"))
             $invalid = Invoke-TestProcess $executable ($prefix + @($tool, '--not-a-parity7-option'))
             $invalid.Code | Should -Be 2
         }

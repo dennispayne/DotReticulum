@@ -8,6 +8,7 @@ Its Git subprocesses allow bare-repository discovery, which upstream requires.
 import argparse
 import json
 import os
+from pathlib import Path
 import re
 import sys
 import tempfile
@@ -16,7 +17,7 @@ import time
 
 import RNS
 from RNS.Utilities.rngit.server import ReticulumGitNode
-from reference_environment import PINNED_RNS_SHA, verify_reference
+from reference_environment import verify_reference
 
 
 def main():
@@ -26,6 +27,7 @@ def main():
     parser.add_argument("--tcp-server-port", type=int, default=0)
     parser.add_argument("--rnsd-port", type=int, default=0)
     parser.add_argument("--repositories", required=True)
+    parser.add_argument("--stamp-config", type=Path)
     parser.add_argument("--writer", help="Identity hash allowed to write the fixtures group")
     parser.add_argument("--manage", action="store_true", help="Enable identity-scoped owned-fixture administration")
     args = parser.parse_args()
@@ -41,7 +43,7 @@ def main():
     os.environ[f"GIT_CONFIG_KEY_{config_count}"] = "safe.bareRepository"
     os.environ[f"GIT_CONFIG_VALUE_{config_count}"] = "all"
     os.environ["GIT_CONFIG_COUNT"] = str(config_count + 1)
-    verify_reference()
+    revision = verify_reference()
 
     tempfile.tempdir = os.path.join(root, "scratch")
     os.makedirs(tempfile.tempdir, exist_ok=True)
@@ -63,6 +65,11 @@ def main():
     listen_ip = 127.0.0.1
     listen_port = {args.tcp_server_port}
 """)
+        if args.stamp_config is not None:
+            file.write("\n" + args.stamp_config.read_text(encoding="utf-8"))
+    RNS.Reticulum(configdir=rnsdir)
+    # rngit advertises its own link cost rather than inheriting the runtime default.
+    link_cost = f"  link_cost = {RNS.Transport.LR_COST}\n" if args.stamp_config is not None else ""
     serverdir = os.path.join(root, "rngit")
     os.makedirs(serverdir, exist_ok=True)
     with open(os.path.join(serverdir, "config"), "w", encoding="utf-8") as file:
@@ -70,7 +77,7 @@ def main():
   node_name = DotReticulum loopback fixture
   record_stats = No
   mirror_interval = 0
-[logging]
+{link_cost}[logging]
   loglevel = 4
 [pages]
   serve_nomadnet = No
@@ -83,7 +90,6 @@ def main():
   readonly = read:all, write:none
   hidden = read:none, write:none
 """)
-    RNS.Reticulum(configdir=rnsdir)
     server = ReticulumGitNode(configdir=serverdir)
     RNS.logdest = RNS.LOG_STDOUT
     RNS.loglevel = RNS.LOG_DEBUG
@@ -91,7 +97,7 @@ def main():
         raise RuntimeError("Upstream rngit server not ready")
     print("@@" + json.dumps({
         "event": "ready", "dest": server.destination.hash.hex(),
-        "source": RNS.__file__, "pin": PINNED_RNS_SHA,
+        "source": RNS.__file__, "pin": revision,
     }), flush=True)
 
     done = threading.Event()

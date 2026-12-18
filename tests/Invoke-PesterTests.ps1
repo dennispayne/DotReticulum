@@ -34,9 +34,10 @@ Runs only the installer tests. Requires -ToolingOnly and the installer inputs.
 .PARAMETER InstallerSystemTest
 Also installs and removes packages on a disposable GitHub Actions runner.
 .PARAMETER Python
-Python interpreter for reference-dependent cases. Defaults to DOTRETICULUM_PYTHON.
+Python interpreter for 1.5.7 regression cases. Defaults to DOTRETICULUM_PYTHON.
 .PARAMETER Upstream
-Verified pinned reference checkout. Defaults to DOTRETICULUM_UPSTREAM.
+Verified 1.5.7 regression checkout. Defaults to DOTRETICULUM_UPSTREAM.
+Set DOTRETICULUM_LEGACY_REGRESSION=1 when supplying the regression peer.
 .PARAMETER AuthorizeRNodeFirmware
 Opts into physical RAK4631 EEPROM-setting and same-version DFU reflash acceptance.
 Requires RNodeUsbSerial, RNodeFirmwareVersion and an independently installed RNodeFlasher.
@@ -90,6 +91,9 @@ if (!$AuthorizeRNodeFirmware -and ($RNodeUsbSerial -or $RNodeFirmwareVersion -or
 }
 if ($GitRemote -and ([string]::IsNullOrWhiteSpace($Python) -or [string]::IsNullOrWhiteSpace($Upstream))) {
     throw '-GitRemote requires -Python and -Upstream, or their DOTRETICULUM_* environment variables.'
+}
+if ($Python -and $Upstream -and $env:DOTRETICULUM_LEGACY_REGRESSION -ne '1' -and !$ToolingOnly) {
+    throw 'Mixed-peer process regressions require the verified 1.5.7 peer and DOTRETICULUM_LEGACY_REGRESSION=1. Use Invoke-CompatibilityTests.ps1 for the 1.6.2 reference.'
 }
 if ($ToolingOnly -and !$PSBoundParameters.ContainsKey('Application')) { $Application = '' }
 Import-Module Pester -MinimumVersion 5.7.1 -ErrorAction Stop

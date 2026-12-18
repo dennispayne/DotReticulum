@@ -53,8 +53,8 @@ public static class RnodeconfCli
     {
         if (args.Length == 0 || args.Contains("--help") || args.Contains("-h"))
         {
-            await output.WriteLineAsync("""
-                rnodeconf — native RNode maintenance (experimental, partial RNS 1.5.7 parity)
+            await output.WriteLineAsync($"""
+                rnodeconf — native RNode maintenance (experimental, target RNS {CliSupport.ReferenceRnsVersion})
                 Usage: rnodeconf PORT [--info | --config | --eeprom-dump | --eeprom-backup]
                   --backup-file PATH                 Never overwrites an existing backup
                   --normal | --tnc --freq HZ --bw HZ --txp DBM --sf N --cr N
@@ -81,7 +81,7 @@ public static class RnodeconfCli
         }
         if (args is ["--version"])
         {
-            await output.WriteLineAsync("rnodeconf 2.5.0 (DotReticulum partial implementation; reference RNS 1.5.7)").ConfigureAwait(false);
+            await output.WriteLineAsync($"rnodeconf 2.5.0 (DotReticulum partial implementation; target RNS {CliSupport.ReferenceRnsVersion})").ConfigureAwait(false);
             return 0;
         }
         try
@@ -117,7 +117,7 @@ public static class RnodeconfCli
             }
             if (options.ContainsKey("version"))
             {
-                await output.WriteLineAsync("rnodeconf 2.5.0 (DotReticulum partial implementation; reference RNS 1.5.7)").ConfigureAwait(false);
+                await output.WriteLineAsync($"rnodeconf 2.5.0 (DotReticulum partial implementation; target RNS {CliSupport.ReferenceRnsVersion})").ConfigureAwait(false);
                 return 0;
             }
             if (options.TryGetValue("trust-key", out var key))

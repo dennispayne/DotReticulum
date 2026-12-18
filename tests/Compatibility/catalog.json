@@ -48,22 +48,22 @@
     {
       "id": "C010",
       "claim": "With the ``rnid`` utility, you can generate, manage and view Reticulum Identities.",
-      "citation": {"path": "docs/source/using.rst", "lines": "386", "uri": "https://reticulum.network/manual/using.html#the-rnid-utility"}
+      "citation": {"path": "docs/source/using.rst", "lines": "388", "uri": "https://reticulum.network/manual/using.html#the-rnid-utility"}
     },
     {
       "id": "C011",
       "claim": "import Reticulum identity in hex, base32 or base64 format",
-      "citation": {"path": "docs/source/using.rst", "lines": "459", "uri": "https://reticulum.network/manual/using.html#the-rnid-utility"}
+      "citation": {"path": "docs/source/using.rst", "lines": "461", "uri": "https://reticulum.network/manual/using.html#the-rnid-utility"}
     },
     {
       "id": "C012",
       "claim": "Saves the public identity to a file.",
-      "citation": {"path": "RNS/Identity.py", "lines": "675", "uri": "https://reticulum.network/manual/reference.html#RNS.Identity.pub_to_file"}
+      "citation": {"path": "RNS/Identity.py", "lines": "1036", "uri": "https://reticulum.network/manual/reference.html#RNS.Identity.pub_to_file"}
     },
     {
       "id": "C013",
       "claim": "Validates the signature of a signed message.",
-      "citation": {"path": "RNS/Identity.py", "lines": "930", "uri": "https://reticulum.network/manual/reference.html#RNS.Identity.validate"}
+      "citation": {"path": "RNS/Identity.py", "lines": "1309", "uri": "https://reticulum.network/manual/reference.html#RNS.Identity.validate"}
     },
     {
       "id": "C020",
@@ -73,17 +73,17 @@
     {
       "id": "C021",
       "claim": "Run rncp on the receiving system, specifying which identities are allowed to send files:",
-      "citation": {"path": "docs/source/using.rst", "lines": "622", "uri": "https://reticulum.network/manual/using.html#the-rncp-utility"}
+      "citation": {"path": "docs/source/using.rst", "lines": "624", "uri": "https://reticulum.network/manual/using.html#the-rncp-utility"}
     },
     {
       "id": "C022",
       "claim": "allow authenticated clients to fetch files",
-      "citation": {"path": "docs/source/using.rst", "lines": "676", "uri": "https://reticulum.network/manual/using.html#the-rncp-utility"}
+      "citation": {"path": "docs/source/using.rst", "lines": "678", "uri": "https://reticulum.network/manual/using.html#the-rncp-utility"}
     },
     {
       "id": "C030",
       "claim": "When using ``-R`` to query a remote transport instance, you must also specify ``-i`` with the path to a management identity file that is authorized for remote management on the target system.",
-      "citation": {"path": "docs/source/using.rst", "lines": "381", "uri": "https://reticulum.network/manual/using.html#the-rnstatus-utility"}
+      "citation": {"path": "docs/source/using.rst", "lines": "383", "uri": "https://reticulum.network/manual/using.html#the-rnstatus-utility"}
     }
   ]
 }

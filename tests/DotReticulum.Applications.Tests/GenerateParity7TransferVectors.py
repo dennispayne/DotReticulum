@@ -10,7 +10,7 @@ import contextlib
 import io
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Interop"))
-from reference_environment import verify_reference
+from reference_1_5_7 import verify_reference
 
 
 def main():

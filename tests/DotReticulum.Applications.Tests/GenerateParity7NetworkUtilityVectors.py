@@ -11,7 +11,7 @@ from contextlib import redirect_stdout
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests" / "Interop"))
-from reference_environment import verify_reference
+from reference_1_5_7 import verify_reference
 
 verify_reference(require_lxmf=True)
 upstream = Path(os.environ["DOTRETICULUM_UPSTREAM"]).resolve(strict=True)

@@ -18,7 +18,7 @@ from collections import deque
 from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Interop"))
-from reference_environment import PINNED_RNS_SHA, verify_reference
+from reference_1_5_7 import verify_reference
 import RNS
 from RNS.Utilities.rngit import pages, server
 from RNS.Utilities.rngit import util, highlight
@@ -35,7 +35,7 @@ def main():
     parser.add_argument("--output", required=True)
     parser.add_argument("--timestamp", type=int, required=True)
     args = parser.parse_args()
-    verify_reference(require_lxmf=True)
+    revision = verify_reference(require_lxmf=True)
     for key in list(os.environ):
         if key.startswith("GIT_"):
             os.environ.pop(key)
@@ -439,7 +439,7 @@ def main():
     combined["output"] = node.render_combined_chart(combined["views"], combined["fetches"],
                                                   combined["pushes"], combined["downloads"], combined["labels"])
     output = {
-        "upstream": PINNED_RNS_SHA, "rns_version": RNS.__version__, "rns_module": str(Path(RNS.__file__).resolve()),
+        "upstream": revision, "rns_version": RNS.__version__, "rns_module": str(Path(RNS.__file__).resolve()),
         "source_sha256": {name: hashlib.sha256(Path(module.__file__).read_bytes()).hexdigest()
                           for name, module in [("pages.py", pages), ("server.py", server), ("util.py", util),
                                                ("highlight.py", highlight), ("commitsigs.py", commitsigs),

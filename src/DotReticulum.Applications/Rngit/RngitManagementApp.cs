@@ -57,7 +57,7 @@ public static class RngitManagementApp
         {
             serving = options.Command == "node";
             if (options.Help) { output.WriteLine(Usage); return 0; }
-            if (options.Version) { output.WriteLine("rngit 1.5.7"); return 0; }
+            if (options.Version) { output.WriteLine($"rngit {CliSupport.ReferenceRnsVersion}"); return 0; }
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(stop);
             if (options.Command != "node") deadline.CancelAfter(options.Timeout);
             if (options.Command == "node")

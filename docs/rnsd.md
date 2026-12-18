@@ -65,7 +65,7 @@ Stop with Ctrl+C or SIGTERM.
 
 `-q`/`--quiet` is repeatable like `-v`. The pinned upstream options are `--config`, `-v`, `-q`, `-s`, `-i`, `--exampleconfig`, `--version` and help. `-c`, `-?`, passing a config file instead of a directory, and `--allow-discovery-commands` are native extensions.
 
-`--version` identifies this experimental .NET implementation and the pinned RNS 1.5.7 reference. It is not an official Reticulum release. The build-version scheme is described in [README versioning](../README.md#versioning). `--exampleconfig` prints a supported native configuration; it does not claim that every upstream example directive is implemented.
+`--version` identifies this experimental .NET implementation and its RNS target release. It is not an official Reticulum release or a compatibility guarantee. The build-version scheme is described in [README versioning](../README.md#versioning). `--exampleconfig` prints a supported native configuration; it does not claim that every upstream example directive is implemented.
 
 ## Configuration location
 

@@ -377,7 +377,7 @@ if ($NotInBuild.Count) {
 $lines.Add('Each result is an individual Pester case outcome. No claim-level pass is inferred from its tests.')
 $lines.Add('Links open the producing test step when identified, otherwise the job; they do not pinpoint individual case lines. Unlinked outcomes lack attributable job evidence.')
 $lines.Add('')
-$lines.Add('C001/T001 demonstrates seeded incremental retrieval from a locally run pinned upstream rngit server only; it does not demonstrate full hosting/push, a fresh clone, public-network retrieval, or publisher authentication.')
+$lines.Add('A passing C001/T001 result demonstrates seeded incremental retrieval from a locally run pinned upstream rngit server only; it does not demonstrate full hosting/push, a fresh clone, public-network retrieval, or publisher authentication.')
 $lines.Add('')
 $provenanceGroups = [ordered]@{}
 foreach ($claim in $claims | Sort-Object { $_.id } -CaseSensitive) {

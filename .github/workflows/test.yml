@@ -334,7 +334,7 @@ jobs:
 
   integration:
     name: Integration (${{ matrix.rid }})
-    needs: [source, reference-retrieval]
+    needs: source
     if: ${{ always() && !cancelled() && needs.source.result == 'success' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: ${{ needs.source.outputs.full-integration == 'true' && 120 || 45 }}
@@ -368,36 +368,34 @@ jobs:
           managed: 'true'
           native: 'true'
 
-      - name: Reuse the canonical mirror-provisioned reference
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        continue-on-error: true
-        with:
-          name: reference-source-${{ needs.source.outputs.report-attempt }}
-          path: artifacts/reference
-
-      - name: Provision pinned Python peers
+      - name: Provision separate unstamped 1.5.7 regression peers
         run: |
-          $bundle = Join-Path $PWD 'artifacts/reference/reference.bundle'
-          if (Test-Path -LiteralPath $bundle) {
-            $python = if ($IsWindows) { 'python' } else { 'python3' }
-            ./tests/Initialize-Reference.ps1 -Bundle $bundle -Directory (Join-Path $env:RUNNER_TEMP 'pinned-python') -Python $python
-          } else {
-            Write-Warning 'Canonical source is unavailable; Python-peer Integration cases cannot execute.'
-          }
+          $source = Join-Path $env:RUNNER_TEMP 'legacy-reference'
+          $python = if ($IsWindows) { 'python' } else { 'python3' }
+          ./tests/Save-ReferenceSource.ps1 -Directory $source -LegacyRegression
+          ./tests/Initialize-Reference.ps1 -Bundle (Join-Path $source 'reference.bundle') -Directory (Join-Path $env:RUNNER_TEMP 'legacy-python') -Python $python -LegacyRegression
 
       - name: Run built managed Integration tests with production coverage
         if: ${{ !cancelled() && steps.artifacts.outcome == 'success' }}
-        run: ./tests/Invoke-BuiltTests.ps1 -Directory artifacts/managed -Rid '${{ matrix.rid }}' -Commit $env:BUILD_COMMIT -Filter 'Category!=Unit&Category!=Live' -ResultsDirectory TestResults/integration/managed -Coverage
+        env:
+          DOTRETICULUM_LEGACY_REGRESSION: '1'
+        run: |
+          $env:DOTRETICULUM_PYTHON = $env:DOTRETICULUM_LEGACY_PYTHON
+          $env:DOTRETICULUM_UPSTREAM = $env:DOTRETICULUM_LEGACY_UPSTREAM
+          ./tests/Invoke-BuiltTests.ps1 -Directory artifacts/managed -Rid '${{ matrix.rid }}' -Commit $env:BUILD_COMMIT -Filter 'Category!=Unit&Category!=Live' -ResultsDirectory TestResults/integration/managed -Coverage
 
       - name: Run bounded native resource and Buffer Integration
         if: ${{ !cancelled() && steps.artifacts.outcome == 'success' }}
         env:
           DOTRETICULUM_LIVE: '1'
+          DOTRETICULUM_LEGACY_REGRESSION: '1'
         run: |
           ./tests/Invoke-BuiltTests.ps1 -Directory artifacts/managed -Rid '${{ matrix.rid }}' -Commit $env:BUILD_COMMIT -Filter 'FullyQualifiedName~NativeResourceTests' -ResultsDirectory TestResults/integration/resources -Assembly DotReticulum.Applications.Tests
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:DOTRETICULUM_PYTHON = $env:DOTRETICULUM_LEGACY_PYTHON
+          $env:DOTRETICULUM_UPSTREAM = $env:DOTRETICULUM_LEGACY_UPSTREAM
           if (!$env:DOTRETICULUM_PYTHON -or !$env:DOTRETICULUM_UPSTREAM) {
-            throw 'Native Buffer Integration requires the canonical mirror-provisioned, verified reference.'
+            throw 'Native Buffer Integration requires the verified unstamped 1.5.7 regression peer.'
           }
           ./tests/Invoke-BuiltTests.ps1 -Directory artifacts/managed -Rid '${{ matrix.rid }}' -Commit $env:BUILD_COMMIT -Filter 'FullyQualifiedName~NativeBufferTests&Category!=NativeSoak' -ResultsDirectory TestResults/integration/buffer -Assembly DotReticulum.Applications.Tests
 
@@ -422,7 +420,7 @@ jobs:
 
       - name: Run native contract and mixed-peer Integration
         if: ${{ !cancelled() && steps.artifacts.outcome == 'success' }}
-        run: ./tests/Invoke-ContractIntegration.ps1 -Application $env:DOTRETICULUM_NATIVE_EXE -Label '${{ matrix.rid }}' -NoJobSummary
+        run: ./tests/Invoke-ContractIntegration.ps1 -Application $env:DOTRETICULUM_NATIVE_EXE -Python $env:DOTRETICULUM_LEGACY_PYTHON -Upstream $env:DOTRETICULUM_LEGACY_UPSTREAM -Label '${{ matrix.rid }}' -NoJobSummary
 
       - name: Run longer scheduled or manual Integration
         if: ${{ !cancelled() && steps.artifacts.outcome == 'success' && needs.source.outputs.full-integration == 'true' }}
@@ -430,10 +428,13 @@ jobs:
           INTEGRATION_ITERATIONS: ${{ needs.source.outputs.iterations }}
           INTEGRATION_FILTER: ${{ needs.source.outputs.integration-filter }}
           DOTRETICULUM_LIVE: '1'
+          DOTRETICULUM_LEGACY_REGRESSION: '1'
           DOTRETICULUM_BUFFER_SOAK: ${{ needs.source.outputs.constrained-streams == 'true' && '1' || '0' }}
         run: |
+          $env:DOTRETICULUM_PYTHON = $env:DOTRETICULUM_LEGACY_PYTHON
+          $env:DOTRETICULUM_UPSTREAM = $env:DOTRETICULUM_LEGACY_UPSTREAM
           if (!$env:DOTRETICULUM_PYTHON -or !$env:DOTRETICULUM_UPSTREAM) {
-            throw 'Longer Integration requires the canonical mirror-provisioned, verified reference.'
+            throw 'Longer mixed-peer Integration requires the verified unstamped 1.5.7 regression peer.'
           }
           $failed = $false
           for ($iteration = 1; $iteration -le [int]$env:INTEGRATION_ITERATIONS; $iteration++) {

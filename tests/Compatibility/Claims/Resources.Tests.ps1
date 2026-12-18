@@ -9,6 +9,8 @@ BeforeAll {
 }
 
 Describe 'Bulk files and resources with a fixed upstream rncp peer' {
+    BeforeEach { Assert-CompatibilityStampSupport $Context }
+
     foreach ($case in @(
         @{ Id = 'T030'; Claim = 'C020'; Direction = 'upload'; Compressible = $true },
         @{ Id = 'T031'; Claim = 'C006'; Direction = 'upload'; Compressible = $false },
@@ -102,7 +104,8 @@ Describe 'Bulk files and resources with a fixed upstream rncp peer' {
         $pair = New-CompatibilityTransferPair $Context $directory
         $candidateId = Get-CompatibilityTransferIdentity $pair.Candidate $pair.CandidateConfig $pair.Root 'candidate-id'
         $referenceId = Get-CompatibilityTransferIdentity $pair.Reference $pair.ReferenceConfig $pair.Root 'reference-id'
-        $rogueConfig = New-CompatibilityTransferConfig (Join-Path $pair.Root 'unauthorized') $pair.Port
+        $rogueConfig = New-CompatibilityTransferConfig (Join-Path $pair.Root 'unauthorized') $pair.Port `
+            -Stamped:($Context.Implementation -eq 'Upstream')
         $rogueId = Get-CompatibilityTransferIdentity $pair.Candidate $rogueConfig $pair.Root 'unauthorized-id'
         $rogueId.Identity | Should -Not -Be $candidateId.Identity
         $save = (New-Item -ItemType Directory -Path (Join-Path $pair.Root 'received')).FullName

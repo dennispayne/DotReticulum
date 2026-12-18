@@ -28,6 +28,7 @@ Describe 'Git over Reticulum retrieval from a pinned upstream rngit host' {
         $canonical.pinTree | Should -BeExactly $pinnedTree
         $canonical.bundleSha256 | Should -BeExactly (Get-FileHash -LiteralPath $bundle -Algorithm SHA256).Hash
         Initialize-CompatibilityCandidate $Context
+        Assert-CompatibilityStampSupport $Context
         $directory = New-CompatibilityCaseDirectory $Context 'T001'
         $result = Invoke-CompatibilityLocalRngitRetrieval -Context $Context -Directory $directory
 

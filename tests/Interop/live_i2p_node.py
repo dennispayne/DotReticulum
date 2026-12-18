@@ -19,9 +19,9 @@ import sys
 import threading
 
 sys.dont_write_bytecode = True
-from reference_environment import PINNED_RNS_SHA, verify_reference
+from reference_environment import verify_reference
 
-verify_reference(require_lxmf=True)
+reference_revision = verify_reference(require_lxmf=True)
 import LXMF
 import RNS
 from RNS.Interfaces.I2PInterface import I2PInterface, I2PInterfacePeer
@@ -70,8 +70,6 @@ def main():
     if bool(args.peer) == args.connectable:
         raise ValueError("Select exactly one role: connectable server or configured peer")
     os.environ["I2P_SAM_ADDRESS"] = args.sam
-    if RNS.__version__ != "1.5.7":
-        raise RuntimeError("Unexpected RNS version")
     actual = Path(inspect.getfile(I2PInterface)).resolve()
     expected = Path(os.environ["DOTRETICULUM_UPSTREAM"]).resolve() / "RNS" / "Interfaces" / "I2PInterface.py"
     if actual != expected:
@@ -79,7 +77,7 @@ def main():
     source_bytes = actual.read_bytes()
     git_blob = subprocess.run(
         ["git", "-C", str(expected.parents[2]), "cat-file", "blob",
-         f"{PINNED_RNS_SHA}:RNS/Interfaces/I2PInterface.py"],
+         f"{reference_revision}:RNS/Interfaces/I2PInterface.py"],
         check=True, capture_output=True,
     ).stdout
     canonical_source = source_bytes.replace(b"\r\n", b"\n")
@@ -133,7 +131,7 @@ def main():
 
     destination.set_packet_callback(received)
     emit({
-        "event": "ready", "revision": PINNED_RNS_SHA,
+        "event": "ready", "revision": reference_revision,
         "rns_version": RNS.__version__, "rns_module": str(Path(RNS.__file__).resolve()),
         "i2p_module": str(actual), "i2p_sha256": hashlib.sha256(source_bytes).hexdigest(),
         "i2p_canonical_lf_sha256": hashlib.sha256(canonical_source).hexdigest(),

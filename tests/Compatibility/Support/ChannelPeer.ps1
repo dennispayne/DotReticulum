@@ -3,8 +3,9 @@ function Invoke-CompatibilityChannelStreams {
     $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
     $listener.Start()
     try { $port = $listener.LocalEndpoint.Port } finally { $listener.Stop() }
-    $peerConfig = New-CompatibilityTransferConfig (Join-Path $Directory 'reference') $port -Server
-    $candidateConfig = New-CompatibilityTransferConfig (Join-Path $Directory 'candidate') $port
+    $peerConfig = New-CompatibilityTransferConfig (Join-Path $Directory 'reference') $port -Server -Stamped
+    $candidateConfig = New-CompatibilityTransferConfig (Join-Path $Directory 'candidate') $port `
+        -Stamped:($Context.Implementation -eq 'Upstream')
     $shellConfig = (New-Item -ItemType Directory -Path (Join-Path $Directory 'shell')).FullName
     $sent = Join-Path $Directory 'reference-send.txt'
     $received = Join-Path $Directory 'reference-received.txt'

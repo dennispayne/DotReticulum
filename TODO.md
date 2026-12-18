@@ -10,9 +10,8 @@ Loopback and software tests do not establish public-network or hardware behavior
 
 ## Current priorities
 
+- [ ] Implement interoperability with stamp-enforcing RNS 1.6.2 peers: prove stamped announces, path requests, and link requests in both directions and restore stamp-dependent Compatibility cases. Audit affected storage and migration, path retention, filtering, discovery, and utility contracts against 1.6.2. Retain the separate 1.5.7 regression peer and rerun known upstream-side limitations before treating them as native gaps.
 - [ ] Verify runtime behavior for remaining configuration aliases, precedence, defaults, invalid values, and conflicts. Keep ConfigObj and default-policy differences explicit.
-- [ ] Verify and adopt the next upstream pin. A human retrieves it over `rns://` with native `rngit`, using a persistent identity and respecting [#59](https://github.com/dennispayne/DotReticulum/issues/59). Verify the Git objects, review the delta, update the pin/tree/version, and provision CI from the verified mirror commit. Establish publisher authentication separately by independently binding the release identity and testing signed artifacts, commits, or tags and their rejection cases.
-- [ ] Prioritize interoperability with stamp-enforcing peers for a 1.6.x pin: prove stamped announces, path requests, and link requests in both directions. Audit affected storage and migration, path retention, filtering, discovery, and utility contracts against the verified pin; keep 1.5.7 regression evidence. Rerun known upstream-side limitations before treating them as native implementation gaps.
 
 ## Interoperability and reliability
 

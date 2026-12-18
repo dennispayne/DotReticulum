@@ -2,7 +2,7 @@
 
 This is the documentation for DotReticulum, an experimental, AI-assisted .NET implementation of the Reticulum Network Stack. It is arranged roughly like the chapters of the upstream [Reticulum manual](https://reticulum.network/manual/), which remains the authoritative description of Reticulum itself. These pages describe how DotReticulum implements, configures and verifies that behavior, and where it differs or falls short.
 
-Every page targets RNS 1.5.7 at `a29bfb51c468945c96a1ee22cae0114e993e2391`. Statements of support are limited to the evidence each page records. For the overall status, see [Compatibility](../README.md#compatibility) in the project README.
+The current reference target is RNS 1.6.2. Many of the contracts and vectors documented here were verified against RNS 1.5.7 and retain that provenance. Statements of support are limited to the evidence each page records. See [Compatibility](../README.md#compatibility) for the overall status.
 
 ## Getting started
 

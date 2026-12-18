@@ -8,6 +8,8 @@ BeforeAll {
 }
 
 Describe 'Authenticated TCP interfaces with a fixed upstream rncp peer' {
+    BeforeEach { Assert-CompatibilityStampSupport $Context }
+
     foreach ($case in @(
         @{ Id = 'T037'; Mismatch = 'none' },
         @{ Id = 'T038'; Mismatch = 'network name' },
@@ -32,7 +34,8 @@ Describe 'Authenticated TCP interfaces with a fixed upstream rncp peer' {
                 if ($Mismatch -ne 'none') {
                     $network = if ($Mismatch -eq 'network name') { 'different-owned-network' } else { 'compatibility-owned' }
                     $passphrase = if ($Mismatch -eq 'passphrase') { 'different-public-passphrase' } else { 'public-test-only-passphrase' }
-                    $null = New-CompatibilityTransferConfig $pair.CandidateConfig $pair.Port -NetworkName $network -Passphrase $passphrase
+                    $null = New-CompatibilityTransferConfig $pair.CandidateConfig $pair.Port -NetworkName $network `
+                        -Passphrase $passphrase -Stamped:($Context.Implementation -eq 'Upstream')
                     $denied = Invoke-CompatibilityTransferCommand $pair.Candidate @('--config', $pair.CandidateConfig,
                         $source, $referenceId.Destination, '-w', '2') $pair.Root 'mismatch' -TimeoutSeconds 30
                     $denied.Code | Should -Be 1 -Because "$($denied.Output) $($denied.Error)"
@@ -40,7 +43,8 @@ Describe 'Authenticated TCP interfaces with a fixed upstream rncp peer' {
                     @(Get-ChildItem -LiteralPath $save -Filter '*.bin').Count | Should -Be 0
                     $listener.Process.HasExited | Should -BeFalse
                     $null = New-CompatibilityTransferConfig $pair.CandidateConfig $pair.Port `
-                        -NetworkName 'compatibility-owned' -Passphrase 'public-test-only-passphrase'
+                        -NetworkName 'compatibility-owned' -Passphrase 'public-test-only-passphrase' `
+                        -Stamped:($Context.Implementation -eq 'Upstream')
                 }
                 $sent = Invoke-CompatibilityTransferCommand $pair.Candidate @('--config', $pair.CandidateConfig,
                     $source, $referenceId.Destination, '-w', '20') $pair.Root 'matching'

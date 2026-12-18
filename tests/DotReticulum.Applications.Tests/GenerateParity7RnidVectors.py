@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Interop"))
-from reference_environment import PINNED_RNS_SHA, verify_reference
+from reference_1_5_7 import PINNED_RNS_SHA, verify_reference
 import RNS
 from RNS.Utilities import rnid
 from RNS.vendor import umsgpack as mp

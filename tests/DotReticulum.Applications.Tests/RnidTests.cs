@@ -58,9 +58,12 @@ public sealed class RnidTests : IDisposable
     {
         foreach (var example in Data.GetProperty("cli_cases").EnumerateArray())
         {
-            var actual = await Run(example.GetProperty("arguments").EnumerateArray().Select(v => v.GetString()!).ToArray());
+            var arguments = example.GetProperty("arguments").EnumerateArray().Select(v => v.GetString()!).ToArray();
+            var actual = await Run(arguments);
+            var expectedOutput = arguments is ["--version"] ? $"rnid {CliSupport.ReferenceRnsVersion}\n"
+                : example.GetProperty("stdout").GetString();
             Assert.Equal(example.GetProperty("code").GetInt32(), actual.Code);
-            Assert.Equal(example.GetProperty("stdout").GetString(), actual.Output.Replace("\r\n", "\n", StringComparison.Ordinal));
+            Assert.Equal(expectedOutput, actual.Output.Replace("\r\n", "\n", StringComparison.Ordinal));
             Assert.Equal(example.GetProperty("stderr").GetString(), actual.Error.Replace("\r\n", "\n", StringComparison.Ordinal));
         }
 

@@ -11,6 +11,8 @@ BeforeAll {
 # Exact two-hop observations and persisted bytes bound the heterogeneous claim;
 # this does not establish radio routing, alternate routes or impairment recovery.
 Describe 'Self-configuring UDP-to-TCP routing through a fixed upstream transport' {
+    BeforeEach { Assert-CompatibilityStampSupport $Context }
+
     foreach ($case in @(
         @{ Id = 'T055'; Direction = 'upload' },
         @{ Id = 'T056'; Direction = 'receive' }

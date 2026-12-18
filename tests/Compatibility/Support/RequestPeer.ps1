@@ -3,8 +3,9 @@ function Invoke-CompatibilityLargeRequest {
     $probe = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
     $probe.Start()
     try { $port = $probe.LocalEndpoint.Port } finally { $probe.Stop() }
-    $server = New-CompatibilityTransferConfig (Join-Path $Directory 'reference') $port -Server
-    $client = New-CompatibilityTransferConfig (Join-Path $Directory 'candidate') $port
+    $server = New-CompatibilityTransferConfig (Join-Path $Directory 'reference') $port -Server -Stamped
+    $client = New-CompatibilityTransferConfig (Join-Path $Directory 'candidate') $port `
+        -Stamped:($Context.Implementation -eq 'Upstream')
     $candidateEndpoint = @{
         Executable = $Context.Executable
         Prefix = $Context.Prefix + @('rnx') + $Context.ToolSeparator

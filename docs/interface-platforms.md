@@ -44,7 +44,7 @@ With `shared_instance_type = tcp`, packets use `127.0.0.1:37428` and RPC uses `1
 
 ## Versioning
 
-The project version is the targeted RNS release plus the git height (`1.5.7.<height>`). Tool `--version` output names the reference release (`reference RNS 1.5.7`). See [Versioning](../README.md#versioning).
+The project version is the targeted RNS release plus the git height. Tool `--version` output names the target, not verified compatibility. See [Versioning](../README.md#versioning).
 
 ## Verification boundaries
 

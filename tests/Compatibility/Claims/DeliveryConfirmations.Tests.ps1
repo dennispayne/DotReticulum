@@ -9,6 +9,8 @@ BeforeAll {
 }
 
 Describe 'Packet delivery confirmations with a fixed upstream peer' {
+    BeforeEach { Assert-CompatibilityStampSupport $Context }
+
     It 'confirms an upstream delivery proof and reports zero packet loss' -Tag 'T006', 'C004' {
         $directory = New-CompatibilityCaseDirectory $Context 'T006'
         $probe = Invoke-CompatibilityProbe $Context $directory

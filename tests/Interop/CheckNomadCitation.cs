@@ -27,7 +27,7 @@ if (args.Length != 2)
     return 2;
 }
 
-const string revision = "a29bfb51c468945c96a1ee22cae0114e993e2391";
+const string revision = "88bbf939a8e2a3b61f2504d011cfd685c9de290c";
 const string gitDestination = "7649a50d84610232d1416b41d2896aff";
 var root = Path.GetFullPath(args[0]);
 if (Directory.Exists(root)) throw new IOException("Refusing to reuse an existing state directory.");

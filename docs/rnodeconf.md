@@ -25,7 +25,7 @@ The command takes one serial port plus operation options. From a source checkout
 ## Command-line options
 
 ```text
-rnodeconf — native RNode maintenance (experimental, partial RNS 1.5.7 parity)
+rnodeconf — native RNode maintenance (experimental, target RNS 1.6.2)
 Usage: rnodeconf PORT [--info | --config | --eeprom-dump | --eeprom-backup]
   --backup-file PATH                 Never overwrites an existing backup
   --normal | --tnc --freq HZ --bw HZ --txp DBM --sf N --cr N

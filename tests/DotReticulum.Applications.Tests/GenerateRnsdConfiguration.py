@@ -16,7 +16,7 @@ import shutil
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Interop"))
-from reference_environment import PINNED_RNS_SHA, verify_reference
+from reference_1_5_7 import PINNED_RNS_SHA, verify_reference
 
 SOURCE_SHA256 = {
     "RNS/Reticulum.py": "c655675a799413d9bb11d44ab90d56bc1f4fe339fee1ee5d108754dc8bf812d7",

@@ -47,7 +47,7 @@ public static class RnshApp
                 switch (args[i])
                 {
                     case "-h" or "--help": await output.WriteLineAsync(Usage); return 0;
-                    case "--version": await output.WriteLineAsync("rnsh 1.5.7 (protocol 0.3.0)"); return 0;
+                    case "--version": await output.WriteLineAsync($"rnsh {CliSupport.ReferenceRnsVersion} (protocol 0.3.0)"); return 0;
                     case "-c" or "--config": o.Config = Next(); break;
                     case "--rnsconfig": o.RnsConfig = Next(); break;
                     case "-i" or "--identity": o.Identity = Next(); break;

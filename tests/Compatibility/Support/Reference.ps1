@@ -1,8 +1,8 @@
 . (Join-Path $PSScriptRoot '..\..\Pester\Support\TestProcess.ps1')
 
-function Get-CompatibilityReferenceConstant([string] $Name) {
+function Get-CompatibilityReferenceConstant([string] $Name, [string] $Pattern = '[a-f0-9]{40}') {
     $source = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\..\Interop\reference_environment.py') -Raw
-    $match = [regex]::Match($source, "(?m)^$Name\s*=\s*`"([a-f0-9]{40})`"")
+    $match = [regex]::Match($source, "(?m)^$Name\s*=\s*`"($Pattern)`"")
     if (!$match.Success) { throw "The canonical Python reference constant $Name was not found." }
     $match.Groups[1].Value
 }
@@ -10,6 +10,32 @@ function Get-CompatibilityReferenceConstant([string] $Name) {
 function Get-CompatibilityReferenceRevision { Get-CompatibilityReferenceConstant 'PINNED_RNS_SHA' }
 
 function Get-CompatibilityReferenceTree { Get-CompatibilityReferenceConstant 'PINNED_RNS_TREE' }
+
+function Get-ReferencePin([switch] $LegacyRegression) {
+    $prefix = if ($LegacyRegression) { 'RNS_1_5_7' } else { 'PINNED_RNS' }
+    @{
+        Revision = Get-CompatibilityReferenceConstant "${prefix}_SHA"
+        Tree = Get-CompatibilityReferenceConstant "${prefix}_TREE"
+        Version = Get-CompatibilityReferenceConstant "${prefix}_VERSION" '\d+\.\d+\.\d+'
+    }
+}
+
+function Get-CompatibilityStampConfiguration {
+    # Keep real stamp generation and enforcement active with bounded work on loopback.
+    @'
+[stamps]
+destination_cost = 8
+destination_value = 8
+pr_cost = 8
+pr_value = 8
+lr_cost = 8
+max_workers = 2
+'@
+}
+
+function Add-CompatibilityStampConfiguration([string] $Directory) {
+    Add-Content -LiteralPath (Join-Path $Directory 'config') -Value "`n$(Get-CompatibilityStampConfiguration)" -Encoding utf8
+}
 
 # Comparison mirror used only to provision the already chosen pin; never a pin source.
 function Get-CompatibilityReferenceMirror { 'https://github.com/markqvist/Reticulum.git' }

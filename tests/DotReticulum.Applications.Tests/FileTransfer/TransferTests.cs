@@ -107,7 +107,7 @@ public sealed class TransferTests
                 _ => await RnsdApp.RunAsync(args, output, error, CancellationToken.None),
             };
             Assert.Equal(expected.GetProperty("exitCode").GetInt32(), code);
-            if (args.FirstOrDefault() == "--version") Assert.Contains("1.5.7", output.ToString());
+            if (args.FirstOrDefault() == "--version") Assert.Contains(CliSupport.ReferenceRnsVersion, output.ToString());
             else if (code != 0) Assert.NotEmpty(error.ToString());
             else Assert.Contains("Usage:", output.ToString());
         }

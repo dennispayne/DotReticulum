@@ -2,7 +2,7 @@
 
 This page describes how a running DotReticulum node behaves on your system: how programs share one instance, how interfaces are owned and managed while the node runs, how interface discovery and blackhole lists work, what statistics mean, and what is cleaned up and saved over time.
 
-DotReticulum is experimental and is not an official or endorsed Reticulum implementation. The pinned reference is RNS 1.5.7 at `a29bfb51c468945c96a1ee22cae0114e993e2391`. See [rnsd](rnsd.md) for the full daemon configuration reference, and [TODO.md](../TODO.md) for capabilities that are not implemented or verified.
+DotReticulum is experimental and is not an official or endorsed Reticulum implementation. These runtime contracts were checked against RNS 1.5.7 at `a29bfb51c468945c96a1ee22cae0114e993e2391`. See [rnsd](rnsd.md) for the full daemon configuration reference, and [TODO.md](../TODO.md) for capabilities that are not implemented or verified against the current target.
 
 ## Shared instance
 

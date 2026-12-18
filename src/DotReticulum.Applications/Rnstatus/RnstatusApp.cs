@@ -74,7 +74,7 @@ public static class RnstatusApp
                 return 2;
             }
             if (options.Help) { output.WriteLine(Usage); return 0; }
-            if (options.Version) { output.WriteLine("rnstatus 1.5.7"); return 0; }
+            if (options.Version) { output.WriteLine($"rnstatus {CliSupport.ReferenceRnsVersion}"); return 0; }
             if (options.Monitor && (!double.IsFinite(options.MonitorInterval) || options.MonitorInterval <= 0))
                 throw new ArgumentException("Monitor interval must be a finite positive number.");
             if (!double.IsFinite(options.RemoteTimeout) || options.RemoteTimeout <= 0)

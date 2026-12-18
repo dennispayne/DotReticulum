@@ -5,16 +5,17 @@
 Runs the tagged contract-integration Pester cases against the native executable and
 reports one row per catalogued contract.
 .DESCRIPTION
-Requires Pester 5.7.1+ and a built application. Supplying Python and Upstream enables
-reference-tagged cases. Saves results and optionally writes an Actions summary.
+Requires Pester 5.7.1+ and a built application. Supplying the separate 1.5.7
+regression environment enables reference-tagged cases. Saves results and
+optionally writes an Actions summary.
 .PARAMETER Application
 Application executable or managed DLL under test. Defaults to the built Release DLL.
 Supply the published native executable for native acceptance.
 .PARAMETER Python
-Python interpreter for reference-tagged cases. Defaults to DOTRETICULUM_PYTHON.
+Python interpreter for reference-tagged cases. Defaults to DOTRETICULUM_LEGACY_PYTHON.
 Reference-tagged cases are excluded unless both Python and Upstream are supplied.
 .PARAMETER Upstream
-Verified pinned reference checkout. Defaults to DOTRETICULUM_UPSTREAM.
+Verified 1.5.7 regression checkout. Defaults to DOTRETICULUM_LEGACY_UPSTREAM.
 .PARAMETER OutputDirectory
 Directory for contract-integration.xml and contract-integration.json.
 Defaults to TestResults\contract-integration beneath the repository root.
@@ -29,8 +30,8 @@ Console output and saved result files are unaffected.
 [CmdletBinding()]
 param(
     [string] $Application = (Join-Path $PSScriptRoot '..\src\DotReticulum.Applications\bin\Release\net10.0\DotReticulum.Applications.dll'),
-    [string] $Python = $env:DOTRETICULUM_PYTHON,
-    [string] $Upstream = $env:DOTRETICULUM_UPSTREAM,
+    [string] $Python = $env:DOTRETICULUM_LEGACY_PYTHON,
+    [string] $Upstream = $env:DOTRETICULUM_LEGACY_UPSTREAM,
     [string] $OutputDirectory = (Join-Path $PSScriptRoot '..\TestResults\contract-integration'),
     [string] $Label = '',
     [switch] $NoJobSummary
@@ -42,6 +43,17 @@ Import-Module Pester -MinimumVersion 5.7.1 -ErrorAction Stop
 $referenceAvailable = ![string]::IsNullOrWhiteSpace($Python) -and ![string]::IsNullOrWhiteSpace($Upstream)
 $resolved = (Resolve-Path -LiteralPath $Application).Path
 $catalog = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Integration\catalog.json') -Raw | ConvertFrom-Json
+if ($referenceAvailable) {
+    . (Join-Path $PSScriptRoot 'Compatibility\Support\Reference.ps1')
+    $legacy = Get-ReferencePin -LegacyRegression
+    if ($catalog.reference.revision -ne $legacy.Revision) { throw 'Integration catalog does not match the legacy regression pin.' }
+    $Python = (Resolve-Path -LiteralPath $Python).Path
+    $Upstream = (Resolve-Path -LiteralPath $Upstream).Path
+    $verification = Invoke-TestProcess $Python @((Join-Path $PSScriptRoot 'Interop\verify_reference.py')) -Environment @{
+        PYTHONPATH = $Upstream; DOTRETICULUM_UPSTREAM = $Upstream; DOTRETICULUM_LEGACY_REGRESSION = '1'
+    }
+    if ($verification.Code -ne 0) { throw "Legacy regression reference verification failed: $($verification.Error)" }
+}
 $null = New-Item -ItemType Directory -Force -Path $OutputDirectory
 $OutputDirectory = (Resolve-Path -LiteralPath $OutputDirectory).Path
 
@@ -63,7 +75,12 @@ if (!$referenceAvailable) { $configuration.Filter.ExcludeTag = 'Reference' }
 $configuration.Output.Verbosity = 'Minimal'
 $configuration.TestResult.Enabled = $true
 $configuration.TestResult.OutputPath = Join-Path $OutputDirectory 'contract-integration.xml'
-$result = Invoke-Pester -Configuration $configuration
+$savedLegacy = $env:DOTRETICULUM_LEGACY_REGRESSION
+try {
+    if ($referenceAvailable) { $env:DOTRETICULUM_LEGACY_REGRESSION = '1' }
+    $result = Invoke-Pester -Configuration $configuration
+}
+finally { $env:DOTRETICULUM_LEGACY_REGRESSION = $savedLegacy }
 
 $cases = foreach ($test in $result.Tests) {
     foreach ($tag in $test.Block.Tag + $test.Tag | Where-Object { $_ -like 'Contract:*' } | Select-Object -Unique) {

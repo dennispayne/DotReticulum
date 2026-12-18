@@ -9,6 +9,8 @@ BeforeAll {
 }
 
 Describe 'Application request and response resources through an authorized executable consumer' {
+    BeforeEach { Assert-CompatibilityStampSupport $Context }
+
     It 'persists large request input and returns exact command output beyond the negotiated packet payload' -Tag 'T059', 'C008' {
         $directory = New-CompatibilityCaseDirectory $Context 'T059'
         $random = [byte[]]::new(16384)
@@ -42,6 +44,8 @@ Describe 'Application request and response resources through an authorized execu
 }
 
 Describe 'Authenticated management requests to a fixed upstream transport' {
+    BeforeEach { Assert-CompatibilityStampSupport $Context }
+
     It 'receives interface status through an authenticated link request and response' -Tag 'T053', 'C008' {
         $directory = New-CompatibilityCaseDirectory $Context 'T053'
         $query = Invoke-CompatibilityManagementQuery $Context $directory

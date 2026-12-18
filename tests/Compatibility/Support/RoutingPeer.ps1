@@ -12,7 +12,7 @@ function New-CompatibilityRoutingPair {
         if ($router) { $router.Dispose() }
         $candidate.Dispose()
     }
-    $pair.ReferenceConfig = New-CompatibilityTransferConfig $pair.ReferenceConfig $pair.Port
+    $pair.ReferenceConfig = New-CompatibilityTransferConfig $pair.ReferenceConfig $pair.Port -Stamped
     @"
 [reticulum]
 share_instance = no
@@ -48,6 +48,8 @@ enabled = yes
 listen_ip = 127.0.0.1
 listen_port = $($pair.Port)
 "@ | Set-Content -LiteralPath (Join-Path $pair.RouterConfig 'config') -Encoding utf8
+    Add-CompatibilityStampConfiguration $pair.RouterConfig
+    if ($Context.Implementation -eq 'Upstream') { Add-CompatibilityStampConfiguration $pair.CandidateConfig }
     $pair
 }
 

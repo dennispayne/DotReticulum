@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path("tests") / "Interop"))
-from reference_environment import verify_reference, PINNED_RNS_SHA
+from reference_1_5_7 import verify_reference, PINNED_RNS_SHA
 verify_reference()
 import RNS
 from RNS.Transport import Transport, IDX_PT_RVCD_IF, IDX_PT_HOPS, IDX_PT_NEXT_HOP, IDX_PT_TIMESTAMP

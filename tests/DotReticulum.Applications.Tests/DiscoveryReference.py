@@ -14,7 +14,7 @@ import sys
 from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Interop"))
-from reference_environment import PINNED_RNS_SHA, verify_reference
+from reference_environment import verify_reference
 import RNS
 import RNS.Discovery as discovery
 from LXMF import LXStamper
@@ -40,7 +40,7 @@ def main():
     parser.add_argument("--port", required=True, type=int)
     parser.add_argument("--backbone-port", type=int)
     args = parser.parse_args()
-    verify_reference(require_lxmf=True)
+    revision = verify_reference(require_lxmf=True)
     root = Path(args.config)
     root.mkdir(parents=True, exist_ok=True)
     network = RNS.Identity(create_keys=False)
@@ -110,7 +110,7 @@ def main():
         canonical_source = raw_source.replace(b"\r\n", b"\n")
         git_blob = subprocess.run(
             ["git", "-C", str(source.resolve().parents[2]), "show",
-             PINNED_RNS_SHA + ":RNS/Interfaces/BackboneInterface.py"],
+             revision + ":RNS/Interfaces/BackboneInterface.py"],
             check=True, capture_output=True,
         ).stdout
         if canonical_source != git_blob.replace(b"\r\n", b"\n"):

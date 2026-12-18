@@ -2,6 +2,8 @@ param([string] $Application, [string] $Python, [string] $Upstream)
 
 BeforeAll {
     . (Join-Path $PSScriptRoot '..\Support\TestProcess.ps1')
+    . (Join-Path $PSScriptRoot '..\..\Compatibility\Support\Reference.ps1')
+    $referenceVersion = (Get-ReferencePin -LegacyRegression:($env:DOTRETICULUM_LEGACY_REGRESSION -eq '1')).Version
     $cli = (Resolve-Path -LiteralPath $Application).Path
     $executable = if ([IO.Path]::GetExtension($cli) -eq '.dll') { 'dotnet' } else { $cli }
     $prefix = @(if ($executable -eq 'dotnet') { $cli })
@@ -97,7 +99,7 @@ listen_port = $PhysicalPort
                 if (!$line) { continue }
                 $event = $line | ConvertFrom-Json -AsHashtable
                 if ($event.event -eq 'ready') {
-                    if ($event.revision -ne '1.5.7' -or !$event.module.StartsWith($Upstream, [StringComparison]::OrdinalIgnoreCase)) {
+                    if ($event.revision -ne $referenceVersion -or !$event.module.StartsWith($Upstream, [StringComparison]::OrdinalIgnoreCase)) {
                         throw "Reference node import/version was not pinned: $line"
                     }
                     return @{ Process = $process; Error = $errorTask; Ready = $event }

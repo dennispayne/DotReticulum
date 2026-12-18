@@ -16,9 +16,9 @@ import sys
 import subprocess
 
 sys.dont_write_bytecode = True
-from reference_environment import PINNED_RNS_SHA, verify_reference
+from reference_environment import verify_reference
 
-verify_reference(require_lxmf=True)
+reference_revision = verify_reference(require_lxmf=True)
 import LXMF
 import RNS
 from RNS.Interfaces.AutoInterface import AutoInterface
@@ -67,7 +67,7 @@ def main():
     source_bytes = actual_source.read_bytes()
     git_blob = subprocess.run(
         ["git", "-C", str(expected_source.parents[2]), "cat-file", "blob",
-         f"{PINNED_RNS_SHA}:RNS/Interfaces/AutoInterface.py"],
+         f"{reference_revision}:RNS/Interfaces/AutoInterface.py"],
         check=True, capture_output=True,
     ).stdout
     canonical_source = source_bytes.replace(b"\r\n", b"\n")
@@ -134,7 +134,7 @@ def main():
     destination.set_packet_callback(received)
     emit({
         "event": "ready",
-        "revision": PINNED_RNS_SHA,
+        "revision": reference_revision,
         "rns_version": RNS.__version__,
         "rns_module": str(Path(RNS.__file__).resolve()),
         "auto_module": str(actual_source),

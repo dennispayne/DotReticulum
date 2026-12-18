@@ -2,6 +2,7 @@ param([string] $Application)
 
 BeforeAll {
     . (Join-Path $PSScriptRoot '..\Support\TestProcess.ps1')
+    $targetVersion = (Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\..\..\version.json') -Raw | ConvertFrom-Json).version
     $cli = (Resolve-Path -LiteralPath $Application).Path
     $executable = if ([IO.Path]::GetExtension($cli) -eq '.dll') { 'dotnet' } else { $cli }
     $prefix = @(if ($executable -eq 'dotnet') { $cli })
@@ -28,11 +29,11 @@ AfterAll {
 }
 
 Describe 'Daemon configuration and logging processes' -Tag E2E, Runtime {
-    It 'reports native and pinned reference versions without starting a daemon' -Tag 'Contract:UTIL-RNSD-002' {
+    It 'reports the native version and reference target without starting a daemon' -Tag 'Contract:UTIL-RNSD-002' {
         $result = Invoke-Rnsd @('--version')
         $result.Code | Should -Be 0 -Because $result.Error
         $result.Output | Should -Match 'DotReticulum'
-        $result.Output | Should -Match 'reference RNS 1\.5\.7'
+        $result.Output | Should -Match ([regex]::Escape("target RNS $targetVersion)"))
     }
 
     It 'runs a bounded native interactive management shell and persists identity and runtime state across restart' -Tag 'Contract:UTIL-RNSD-001' {

@@ -34,6 +34,8 @@ enabled = yes
 target_host = 127.0.0.1
 target_port = $port
 "@ | Set-Content -LiteralPath (Join-Path $candidateConfig 'config') -Encoding utf8
+    Add-CompatibilityStampConfiguration $peerConfig
+    if ($Context.Implementation -eq 'Upstream') { Add-CompatibilityStampConfiguration $candidateConfig }
     $probeIdentity = Join-Path $Directory 'probe.identity'
     $noProofIdentity = Join-Path $Directory 'no-proof.identity'
     [IO.File]::WriteAllBytes($probeIdentity, [byte[]](0..63))

@@ -8,8 +8,8 @@ Requires the .NET 10 SDK. -Live requires Python and Upstream. -Coverage requires
 an unfiltered suite and a fresh results directory. -Pester adds CLI/process tests.
 Restores process-level test environment variables on exit.
 .PARAMETER Live
-Enables opt-in live .NET tests and, with Pester, Git remote reference comparisons.
-Requires Python and Upstream.
+Enables opt-in 1.5.7 live .NET regressions and, with Pester, Git remote regression
+comparisons. Requires Python, Upstream and DOTRETICULUM_LEGACY_REGRESSION=1.
 .PARAMETER Python
 Python interpreter for live reference tests. Defaults to DOTRETICULUM_PYTHON.
 .PARAMETER Upstream
@@ -54,6 +54,9 @@ foreach ($name in 'DOTRETICULUM_LIVE', 'DOTRETICULUM_PYTHON', 'DOTRETICULUM_UPST
 try {
     if ($Live -and ([string]::IsNullOrWhiteSpace($Python) -or [string]::IsNullOrWhiteSpace($Upstream))) {
         throw '-Live requires -Python and -Upstream, or their DOTRETICULUM_* environment variables.'
+    }
+    if ($Live -and $env:DOTRETICULUM_LEGACY_REGRESSION -ne '1') {
+        throw '-Live requires the verified 1.5.7 regression peer and DOTRETICULUM_LEGACY_REGRESSION=1. Use Invoke-CompatibilityTests.ps1 for the 1.6.2 reference.'
     }
     if ($Coverage -and $Filter) { throw 'Collect coverage with the full suite so every production module is represented.' }
     if ($ResultsDirectory -and !$Coverage) { throw '-ResultsDirectory requires -Coverage.' }

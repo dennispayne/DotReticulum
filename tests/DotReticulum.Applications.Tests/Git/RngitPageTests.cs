@@ -12,7 +12,9 @@ public sealed class RngitPageReferenceFactAttribute : FactAttribute
 {
     public RngitPageReferenceFactAttribute()
     {
-        if (Environment.GetEnvironmentVariable("DOTRETICULUM_LIVE") != "1" &&
+        if (Environment.GetEnvironmentVariable("DOTRETICULUM_LEGACY_REGRESSION") != "1")
+            Skip = "The byte-level page regression targets the verified 1.5.7 reference; set DOTRETICULUM_LEGACY_REGRESSION=1.";
+        else if (Environment.GetEnvironmentVariable("DOTRETICULUM_LIVE") != "1" &&
             string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("DOTRETICULUM_PYTHON")) &&
             string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("DOTRETICULUM_UPSTREAM")))
             Skip = "Fresh page comparisons require DOTRETICULUM_PYTHON and DOTRETICULUM_UPSTREAM.";

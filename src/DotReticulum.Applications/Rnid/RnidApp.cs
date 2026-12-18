@@ -60,7 +60,7 @@ public static class RnidApp
         {
             var options = RnidOptions.Parse(args);
             if (options.Has("--help")) { await output.WriteLineAsync(Usage).ConfigureAwait(false); return 0; }
-            if (options.Has("--version")) { await output.WriteLineAsync("rnid 1.5.7").ConfigureAwait(false); return 0; }
+            if (options.Has("--version")) { await output.WriteLineAsync($"rnid {CliSupport.ReferenceRnsVersion}").ConfigureAwait(false); return 0; }
             if (args.Length == 0) { await output.WriteLineAsync(Usage).ConfigureAwait(false); return 2; }
             var log = options.Has("--stdout") ? error : output;
             async Task<ReticulumNode> GetNodeAsync()

@@ -2,6 +2,102 @@
 
 Historical reference only: this file records milestone outcomes and verification evidence; active work is tracked in [TODO.md](../TODO.md), the original roadmap snapshot is [docs/archive/plan.md](../docs/archive/plan.md), and current-state documentation lives in `README.md` and `docs/`. Historical completion does not imply full Reticulum parity.
 
+## Reference pin: RNS 1.6.2, 2026-12-18
+
+The user supplied a local GitHub mirror clone after the hosted `rns://`
+client could not establish a link. The Windows private-directory ACL notice
+was a credential-storage warning, not evidence that the remote denied the
+link. No further hosted request was made. Strict Git object checks passed
+and confirmed the 1.5.7 pin is an ancestor. Git `verify-tag --raw 1.6.2`
+with `gpg.format=ssh` and the installed `rngcs` verifier reported the
+independently known maintainer identity `bc7291552be7a58f361522990465165c`.
+The signed annotated tag object is `68605d43dcab8fabec3ef3f59a3723beba520a09`,
+the peeled commit is `88bbf939a8e2a3b61f2504d011cfd685c9de290c`, and its
+tree is `9ab799199ae124983a0aed230efc5d7a01d3654d`. Offline
+`rngit release C:\temp\reticulum-1.6.2-release\rns_1.6.2.rsm verify --offline --signer bc7291552be7a58f361522990465165c`
+also verified the signed release manifest and all five artifacts. Mirror
+object provisioning alone does not establish publisher authentication.
+
+The product target, canonical reference, and seven shifted claim citation
+locations now point to 1.6.2; all 17 quotations still match. No stored vector
+or published Claims snapshot was regenerated. The existing 1.5.7 vector
+generators use `reference_1_5_7.py` to retain their exact provenance.
+`Save-ReferenceSource.ps1` and `Initialize-Reference.ps1` verify commit,
+tree, bundle hash and imported versions for the canonical and explicit
+`-LegacyRegression` profiles. Swapping the two checkouts was rejected.
+CI uses 1.6.2 for Compatibility and a separate verified 1.5.7 peer for
+unstamped Integration regressions. The existing Windows `rncp` transfer
+shim remains disclosed; its receive-retention result is not evidence for
+unmodified upstream on Windows.
+
+**Network interoperability gap.** RNS 1.6.2 generates and enforces stamps
+on announces, path requests and link requests by default
+(`RNS/Transport.py:191–206`). Stock-cost Windows loopback comparisons
+timed out while Python was still computing stamps. The owned Compatibility
+loopbacks use supported `[stamps]` cost/value settings of 8 and at most
+two workers (`RNS/Reticulum.py:533–583`). The T001 client log exposed a
+separate `rngit` advertised link cost of 18 (`RNS/Utilities/rngit/server.py`,
+`DEFAULT_LINK_COST`); one link failed after path resolution. The owned
+server now advertises cost 8 via its supported `[rngit] link_cost` setting.
+Verification remains active; these cases do not measure default-cost
+performance. Native does not implement
+stamps. Stamp-dependent native cases are actual Pester skips, and
+`-ProbeStampInterop` runs them diagnostically without suppressing failures.
+
+Local Windows x64 results:
+
+- `dotnet build DotReticulum.slnx -c Release --nologo -v quiet`: zero warnings
+  and errors. `dotnet test DotReticulum.slnx -c Release --no-build --nologo
+  --logger "console;verbosity=minimal"`: 1,971 passed, 98 skipped, 0 failed.
+  `dotnet test DotReticulum.slnx -c Release --no-build --settings
+  tests/coverage.runsettings --collect:"XPlat Code Coverage"
+  --results-directory TestResults/pin-1.6.2-coverage --logger "console;verbosity=normal"`:
+  1,971 passed, 98 skipped, 0 failed with opt-in live tests disabled.
+  `tests/Get-CoverageSummary.ps1 TestResults/pin-1.6.2-coverage` merged
+  five reports without double-counting shared production code.
+- Windows NativeAOT published via `Publish-CompatibilityApplication`
+  (`dotnet publish ... -c Release -r win-x64 -p:ILLinkTreatWarningsAsErrors=true
+  -p:IlcTreatWarningsAsErrors=true`). The native executable ran `--help`,
+  `rnsd --version`, `rngit --version` and an encrypted, compressed
+  multi-megabyte resource round trip.
+- `tests/Compatibility/Invoke-CompatibilityTests.ps1 -Implementation Upstream`
+  with the verified checkout and bundle passed 41, skipped the POSIX-only
+  `rnsh` case and failed none. T001 seeded only the parent
+  `b87d4c54f97586ed2a735ad2291833e1f4b0cc6f`, fetched 52,586 bytes over
+  the stamped loopback link, and verified the previously absent commit and
+  tree. With the published executable, `-Implementation DotReticulum`
+  in `-Stage Retrieval` and `-Stage Remaining` merged to 19 passed,
+  23 skipped, 0 failed on both Pester 5.7.1 and 6.2.0. Missing provisioning
+  still fails the retrieval stage.
+- `tests/Invoke-ContractIntegration.ps1 -Application <published exe>
+  -Python <legacy interpreter> -Upstream <legacy checkout> -NoJobSummary`:
+  134 passed, 2 skipped, 17 not run, 0 failed on Pester 5.7.1. The legacy
+  mixed-peer Git, `rncp`, and shared-runtime process cases executed.
+  `dotnet test tests/DotReticulum.Applications.Tests/DotReticulum.Applications.Tests.csproj
+  -c Release --no-build --filter
+  "FullyQualifiedName~ActualPinnedPagesAndDownloadsMatchDifferentialBytes|FullyQualifiedName~PythonPeerSeesLocalHopDelta|FullyQualifiedName~NativeResourceTests"`:
+  all three passed with live tests enabled and the 1.5.7 profile supplied.
+  The separately published NativeAOT `ChannelBufferConsumer` passed all four
+  `FullyQualifiedName~NativeBufferTests&Category!=NativeSoak` cases against
+  the legacy peer, including deliberate frame loss in both directions.
+- `tests/Invoke-PesterTests.ps1 -ToolingOnly`: 228 passed, 5 skipped, 0 failed.
+  `tools/Invoke-PowerShellAnalysis.ps1`: 0 findings across 85 files.
+
+Merged managed production coverage (not separate-process NativeAOT coverage):
+
+| Production project | Lines | Branches |
+| --- | ---: | ---: |
+| Applications | 71.96% | 58.80% |
+| Core | 97.05% | 90.86% |
+| Crypto | 94.83% | 94.00% |
+| Interfaces | 81.70% | 72.57% |
+| Transport | 91.72% | 80.26% |
+| **Overall** | **79.90%** | **66.47%** |
+
+This is a target update, not full compatibility. Linux/macOS, public
+network retrieval, default-cost stamp timing, and the 1.6.2 storage,
+migration and application deltas are not established by this milestone.
+
 ## Pinned daemon transport options, 2026-12-17
 
 [#62](https://github.com/dennispayne/DotReticulum/issues/62) adds

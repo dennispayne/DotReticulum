@@ -14,7 +14,7 @@ import threading
 import time
 
 import RNS
-from reference_environment import PINNED_RNS_SHA, verify_reference
+from reference_environment import verify_reference
 
 LOCK = threading.Lock()
 STATE = {"link": None}
@@ -44,7 +44,7 @@ def main():
     args = parser.parse_args()
     if not args.tcp_server_port and not args.rnsd_port:
         parser.error("A TCP server or client port is required")
-    verify_reference()
+    revision = verify_reference()
     transport = bool(args.tcp_server_port)
     os.makedirs(args.config, exist_ok=True)
     ifac = f"""
@@ -98,7 +98,7 @@ def main():
 
     RNS.Transport.register_announce_handler(Handler())
     emit("ready", dest=destination.hash.hex(), transport=RNS.Reticulum.transport_enabled(),
-         transport_id=RNS.Transport.identity.hash.hex(), rns_file=RNS.__file__, revision=PINNED_RNS_SHA)
+         transport_id=RNS.Transport.identity.hash.hex(), rns_file=RNS.__file__, revision=revision)
     for line in sys.stdin:
         parts = line.strip().split()
         if not parts:

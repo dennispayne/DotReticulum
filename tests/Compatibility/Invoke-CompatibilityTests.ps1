@@ -54,6 +54,9 @@ Explicit invocations without Prepare retain manual setup.
 Runs all cases, only the retrieval case (T001), or the remaining cases. Staged runs
 write individual Pester reports for an explicit CI handoff and need an already
 provisioned reference; the remaining cases do not depend on T001's outcome.
+.PARAMETER ProbeStampInterop
+Runs the stamp-dependent scenarios even for the as-yet unstamped .NET candidate.
+Use for diagnosis; actual failures remain failures.
 .EXAMPLE
 .\Invoke-CompatibilityTests.ps1
 .EXAMPLE
@@ -75,7 +78,8 @@ param(
     [switch] $ProvisionReference,
     [string] $ReferenceDirectory,
     [switch] $Prepare,
-    [ValidateSet('All', 'Retrieval', 'Remaining')] [string] $Stage = 'All'
+    [ValidateSet('All', 'Retrieval', 'Remaining')] [string] $Stage = 'All',
+    [switch] $ProbeStampInterop
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Support\Discovery.ps1')
@@ -113,6 +117,7 @@ if (!$prepareRun) { $null = New-Item -ItemType Directory -Path $OutputDirectory 
 $root = (Resolve-Path -LiteralPath $OutputDirectory).Path
 $native = if ($Implementation -ne 'Upstream') { (Resolve-Path -LiteralPath $Application).Path } else { $null }
 $referenceRoot = if ($ReferenceDirectory) { [IO.Path]::GetFullPath($ReferenceDirectory) } else { $null }
+if ($Stage -eq 'Retrieval' -and !$referenceRoot) { throw 'The retrieval stage requires a provisioned -ReferenceDirectory.' }
 if ($ProvisionReference) {
     & (Join-Path $PSScriptRoot '..\Save-ReferenceSource.ps1') -Directory $referenceRoot
     $environmentDirectory = Join-Path $referenceRoot 'python'
@@ -130,6 +135,7 @@ foreach ($candidate in $implementations) {
     $context = @{
         Application = $native; Python = $Python; Upstream = $Upstream; Revision = $revision
         OutputDirectory = $directory; Implementation = $candidate; ReferenceDirectory = $referenceRoot
+        ProbeStampInterop = $ProbeStampInterop
     }
     $null = Get-CompatibilityDiscovery $context
     $file = if ($candidate -eq 'Upstream') { 'upstream.json' } else { 'compatibility.json' }
@@ -142,8 +148,10 @@ foreach ($candidate in $implementations) {
     $configuration.TestResult.OutputPath = Join-Path $root "$candidate.nunit.xml"
     $result = Invoke-Pester -Configuration $configuration
     Export-CompatibilityResults $result $revision (Join-Path $root $file)
-    if ($result.FailedCount -gt 0 -or $result.FailedContainersCount -gt 0 -or
-        $result.FailedBlocksCount -gt 0 -or $result.PassedCount -eq 0 -or $result.Result -ne 'Passed') {
+    $stampSkippedRetrieval = $Stage -eq 'Retrieval' -and $candidate -eq 'DotReticulum' -and
+        !$ProbeStampInterop -and $result.SkippedCount -eq 1
+    if ($result.FailedCount -gt 0 -or $result.FailedContainersCount -gt 0 -or $result.FailedBlocksCount -gt 0 -or
+        (!$stampSkippedRetrieval -and ($result.PassedCount -eq 0 -or $result.Result -ne 'Passed'))) {
         $failed = $true
     }
 }

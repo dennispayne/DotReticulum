@@ -1,6 +1,6 @@
 {
   "reference": {
-    "name": "Reticulum (RNS) 1.5.7",
+    "name": "Reticulum (RNS) 1.5.7 (unstamped regression peer)",
     "revision": "a29bfb51c468945c96a1ee22cae0114e993e2391"
   },
   "note": "Integration inventory, not the four-target advertised-claim compatibility suite. Pester It blocks use Contract:<ID> tags; Reference tags require the pinned Python peer. Native-only and mixed-peer tests remain integration evidence.",
