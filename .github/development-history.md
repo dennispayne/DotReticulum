@@ -38,6 +38,27 @@ enforce its wire MTU when adding a transport ID to an announce. The live
 case is not evidence for Python shared-instance bitrate behavior, oversized
 announces, or public-network operation.
 
+For commit `60a7812`, hosted Build `50216836334`, Static analysis
+`50216836114`, and automatic Test `50217357404` attempt 1 passed. Linux
+Unit ran 1,486 passed / 9 skipped and Integration 848 passed / 20 skipped;
+Windows Unit ran 1,489 passed / 6 skipped and Integration 847 passed /
+26 skipped, all with zero failures. Upstream, Linux, and Windows shared
+Compatibility passed; the opt-in .NET live tests were off in hosted
+Integration. macOS was not in this per-change Build. Coverage publication
+`50219011839` and Claims publication `50219011719` succeeded; the generated
+files identify the successful Test and mark this macOS run not performed.
+Independent hosted
+coverage (lines / branches, not summed across suites or platforms) was:
+
+| Production project | Unit Linux | Unit Windows | Integration Linux | Integration Windows |
+| --- | --- | --- | --- | --- |
+| Applications | 46.61% / 38.32% | 46.75% / 38.46% | 46.36% / 33.81% | 46.68% / 34.20% |
+| Core | 96.16% / 89.25% | 96.47% / 89.71% | 66.36% / 51.23% | 66.67% / 51.92% |
+| Crypto | 94.83% / 94.00% | 94.83% / 94.00% | 87.93% / 48.00% | 87.93% / 48.00% |
+| Interfaces | 54.04% / 40.57% | 48.74% / 37.38% | 60.67% / 53.62% | 56.45% / 50.97% |
+| Transport | 91.29% / 79.32% | 91.44% / 79.42% | 66.58% / 48.94% | 66.22% / 48.43% |
+| Overall | 60.99% / 48.77% | 60.01% / 48.43% | 55.07% / 40.43% | 54.30% / 40.22% |
+
 ## Release v1.5.7.221, 2026-12-17
 
 Closed [#59](https://github.com/dennispayne/DotReticulum/issues/59) as
