@@ -20,7 +20,8 @@ object provisioning alone does not establish publisher authentication.
 
 The product target, canonical reference, and seven shifted claim citation
 locations now point to 1.6.2; all 17 quotations still match. No stored vector
-or published Claims snapshot was regenerated. The existing 1.5.7 vector
+was regenerated, and the pin commit did not regenerate the published Claims
+snapshot. The existing 1.5.7 vector
 generators use `reference_1_5_7.py` to retain their exact provenance.
 `Save-ReferenceSource.ps1` and `Initialize-Reference.ps1` verify commit,
 tree, bundle hash and imported versions for the canonical and explicit
@@ -94,9 +95,41 @@ Merged managed production coverage (not separate-process NativeAOT coverage):
 | Transport | 91.72% | 80.26% |
 | **Overall** | **79.90%** | **66.47%** |
 
-This is a target update, not full compatibility. Linux/macOS, public
-network retrieval, default-cost stamp timing, and the 1.6.2 storage,
+This is a target update, not full compatibility. macOS, public network
+retrieval, default-cost stamp timing, and the 1.6.2 storage,
 migration and application deltas are not established by this milestone.
+
+### Hosted verification, 2026-12-24
+
+The pin update landed on `main` at `62c947a` after integrating the newer
+remote changes. On Windows, `dotnet build DotReticulum.slnx -c Release
+--nologo -v quiet` completed with zero warnings and errors, and `dotnet
+test DotReticulum.slnx -c Release --no-build --nologo -v quiet` passed
+1,971 tests with 98 skips and no failures.
+
+Build `51666929345` published and attested Linux x64 and Windows x64
+artifacts. Static analysis `51666929365` completed; the only finding
+was the existing Python warning for the deliberately weak RSA test
+vector. Test `51667404021` attempt 1 succeeded, including both summary
+jobs. The uploaded Compatibility reports all identify pin
+`88bbf939a8e2a3b61f2504d011cfd685c9de290c`.
+Upstream passed all 42 cases. Linux and Windows each passed 19 and
+explicitly skipped 23 stamp-dependent cases, including T001. Upstream
+T001 retrieved 52,586 bytes over loopback and verified the initially
+absent pinned commit and tree. No macOS artifact was selected by this
+per-change Build; macOS was not run.
+
+Unit passed 1,486 tests on Linux (9 skipped) and 1,489 on Windows
+(6 skipped). Integration passed 848 on Linux (20 skipped) and 847 on
+Windows (26 skipped), including the separate 1.5.7 native contract suite
+and the native resource and Buffer checks. Both summaries and coverage
+artifacts were uploaded. Merged managed coverage was 83.12% lines /
+69.54% branches on Linux and 82.43% / 69.47% on Windows; these figures
+do not measure separate native processes.
+
+Claims run `51668684844` published the Compatibility table at `f66acbf`,
+and Coverage badges run `51668684862` published the merged coverage at
+`293af55`. Both publications are from Test `51667404021` attempt 1.
 
 ## Pinned daemon transport options, 2026-12-17
 
